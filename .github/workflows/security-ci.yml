@@ -45,8 +45,8 @@ jobs:
 
           modules = [n.text for n in root.findall("m:modules/m:module", ns)]
           expected = {
-              "security-domain", "security-spi", "security-application",
-              "security-adapter", "social-graph-adapter",
+              "security-domain", "security-spi", "security-application", "vault-secret", "vault-secret-cloud",
+              "security-adapter", "security-audit-postgres", "social-graph-adapter",
               "security-vault-domain", "security-vault-spi",
               "security-vault-application", "security-vault-postgres",
               "security-vault-crypto",
@@ -60,6 +60,7 @@ jobs:
           managed = {
               n.findtext("m:artifactId", namespaces=ns)
               for n in bom.findall(".//m:dependencyManagement/m:dependencies/m:dependency", ns)
+              if n.findtext("m:scope", namespaces=ns) != "import"
           }
           module_artifacts = {
               parse(Path(module, "pom.xml")).findtext("m:artifactId", namespaces=ns)
@@ -68,6 +69,64 @@ jobs:
           assert module_artifacts == managed, (module_artifacts, managed)
           print(f"Validated {len(expected)} active modules and {len(managed)} BOM-managed artifacts")
           PY
+
+  audit-postgres-integration:
+    name: Security Audit PostgreSQL integration
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout Core parent, BOM and Foundation source
+        uses: actions/checkout@v4
+        with:
+          repository: andalus-ai/numu
+          ref: main
+          path: numu
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Install shared Core parent, BOM and Foundation artifacts
+        run: >-
+          mvn -B -ntp
+          -Dmaven.wagon.http.retryHandler.count=5
+          -Daether.connector.http.retryHandler.count=8
+          -Daether.connector.http.retryHandler.interval=5000
+          -Daether.connector.http.retryHandler.intervalMax=30000
+          -Daether.transport.http.retryHandler.count=8
+          -Daether.transport.http.retryHandler.interval=5000
+          -f numu/core/pom.xml
+          -pl parent,bom,foundation/numou-foundation-domain,foundation/numou-foundation-application,foundation/numou-foundation-testing
+          -am
+          install
+          -DskipTests
+      - name: Configure read access to Core Maven packages
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p ~/.m2
+          cat > ~/.m2/settings.xml <<XML
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0">
+            <servers>
+              <server><id>github</id><username>${GITHUB_ACTOR}</username><password>${GITHUB_TOKEN}</password></server>
+            </servers>
+          </settings>
+          XML
+      - name: Verify Security audit adapter and reactor prerequisites
+        run: >-
+          mvn -B -ntp
+          -Dmaven.wagon.http.retryHandler.count=5
+          -Daether.connector.http.retryHandler.count=8
+          -Daether.connector.http.retryHandler.interval=5000
+          -Daether.connector.http.retryHandler.intervalMax=30000
+          -Daether.transport.http.retryHandler.count=8
+          -Daether.transport.http.retryHandler.interval=5000
+          -pl security-audit-postgres
+          -am
+          verify
 
   maven-verify:
     name: Maven verify against Core packages
