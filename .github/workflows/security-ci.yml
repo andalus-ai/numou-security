@@ -98,7 +98,7 @@ jobs:
           -Daether.transport.http.retryHandler.count=8
           -Daether.transport.http.retryHandler.interval=5000
           -f numu/core/pom.xml
-          -pl parent,bom,foundation
+          -pl parent,bom,foundation/numou-foundation-domain,foundation/numou-foundation-application,foundation/numou-foundation-testing
           -am
           install
           -DskipTests
