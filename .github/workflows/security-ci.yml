@@ -45,7 +45,7 @@ jobs:
 
           modules = [n.text for n in root.findall("m:modules/m:module", ns)]
           expected = {
-              "security-domain", "security-spi", "security-application",
+              "security-domain", "security-spi", "security-application", "vault-secret", "vault-secret-cloud",
               "security-adapter", "security-audit-postgres", "social-graph-adapter",
               "security-vault-domain", "security-vault-spi",
               "security-vault-application", "security-vault-postgres",
