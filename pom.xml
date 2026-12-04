@@ -21,6 +21,7 @@
         <module>security-spi</module>
         <module>security-application</module>
         <module>security-adapter</module>
+        <module>security-audit-postgres</module>
         <module>social-graph-adapter</module>
         <module>security-vault-domain</module>
         <module>security-vault-spi</module>
