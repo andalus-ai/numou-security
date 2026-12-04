@@ -60,6 +60,7 @@ jobs:
           managed = {
               n.findtext("m:artifactId", namespaces=ns)
               for n in bom.findall(".//m:dependencyManagement/m:dependencies/m:dependency", ns)
+              if n.findtext("m:scope", namespaces=ns) != "import"
           }
           module_artifacts = {
               parse(Path(module, "pom.xml")).findtext("m:artifactId", namespaces=ns)
