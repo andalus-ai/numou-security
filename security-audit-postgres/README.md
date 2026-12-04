@@ -12,6 +12,6 @@ This module provides the PostgreSQL implementation of `security-spi`'s append-on
 
 ## Migration compatibility
 
-`V1__platform_audit.sql` is idempotent and safely adopts databases that already contain `platform_audit` from the historical Core reliability V100 migration. Existing audit rows are retained. The historical Core migration is not rewritten because Flyway checksums of deployed migrations must remain stable.
+`V106__security_platform_audit.sql` is idempotent and safely adopts databases that already contain `platform_audit` from the historical Core reliability V100 migration and subsequent Event V103–V105 migrations. Existing audit rows are retained. The historical Core migration is not rewritten because Flyway checksums of deployed migrations must remain stable.
 
 New deployments should include this Security-owned migration with the Security persistence adapters. The Core reliability module continues to own only outbox, inbox and idempotency persistence.
