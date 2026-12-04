@@ -66,6 +66,7 @@ class PostgresAuditStoreAdapterTest {
             throw new IllegalStateException("Unable to prepare legacy Core audit schema", failure);
         }
         Flyway.configure()
+                .baselineOnMigrate(true)
                 .dataSource(migrationDataSource)
                 .locations("classpath:db/migration")
                 .load()
