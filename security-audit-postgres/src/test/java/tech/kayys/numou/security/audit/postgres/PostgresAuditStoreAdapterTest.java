@@ -71,7 +71,7 @@ class PostgresAuditStoreAdapterTest {
 
         try (var connection = dataSource(tenantId).getConnection();
              var statement = connection.prepareStatement(
-                     "UPDATE platform_audit SET action = 'TAMPERED' WHERE resource_id = ?")) {
+                     "TRUNCATE TABLE platform_audit")) {
             statement.setString(1, resourceId);
             assertThatThrownBy(statement::executeUpdate)
                     .isInstanceOf(java.sql.SQLException.class)
