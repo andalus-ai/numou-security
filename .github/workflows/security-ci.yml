@@ -77,11 +77,31 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+      - name: Checkout Core parent, BOM and Foundation source
+        uses: actions/checkout@v4
+        with:
+          repository: andalus-ai/numu
+          ref: main
+          path: numu
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Install shared Core parent, BOM and Foundation artifacts
+        run: >-
+          mvn -B -ntp
+          -Dmaven.wagon.http.retryHandler.count=5
+          -Daether.connector.http.retryHandler.count=8
+          -Daether.connector.http.retryHandler.interval=5000
+          -Daether.connector.http.retryHandler.intervalMax=30000
+          -Daether.transport.http.retryHandler.count=8
+          -Daether.transport.http.retryHandler.interval=5000
+          -f numu/core/pom.xml
+          -pl parent,bom,foundation
+          -am
+          install
+          -DskipTests
       - name: Configure read access to Core Maven packages
         env:
           GITHUB_ACTOR: ${{ github.actor }}
