@@ -72,7 +72,6 @@ class PostgresAuditStoreAdapterTest {
         try (var connection = dataSource(tenantId).getConnection();
              var statement = connection.prepareStatement(
                      "TRUNCATE TABLE platform_audit")) {
-            statement.setString(1, resourceId);
             assertThatThrownBy(statement::executeUpdate)
                     .isInstanceOf(java.sql.SQLException.class)
                     .hasMessageContaining("platform_audit is append-only");
