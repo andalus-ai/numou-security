@@ -31,7 +31,7 @@ class PostgresAuditStoreAdapterTest {
     static void migrateAndCreateAdapter() {
         tenantId = UUID.randomUUID();
         legacyResourceId = "legacy-audit-row";
-        PGSimpleDataSource migrationDataSource = dataSource(null);
+        PGSimpleDataSource migrationDataSource = adminDataSource();
         try (var connection = migrationDataSource.getConnection();
              var statement = connection.createStatement()) {
             statement.execute("""
@@ -70,6 +70,14 @@ class PostgresAuditStoreAdapterTest {
                 .locations("classpath:db/migration")
                 .load()
                 .migrate();
+        try (var connection = migrationDataSource.getConnection();
+             var statement = connection.createStatement()) {
+            statement.execute("CREATE ROLE numou_audit_app LOGIN PASSWORD 'audit-test-password'");
+            statement.execute("GRANT SELECT, INSERT ON platform_audit TO numou_audit_app");
+            statement.execute("GRANT USAGE, SELECT ON SEQUENCE platform_audit_audit_id_seq TO numou_audit_app");
+        } catch (java.sql.SQLException failure) {
+            throw new IllegalStateException("Unable to create least-privilege audit test role", failure);
+        }
         adapter = new PostgresAuditStoreAdapter(dataSource(tenantId));
     }
 
@@ -111,7 +119,7 @@ class PostgresAuditStoreAdapterTest {
         String resourceId = UUID.randomUUID().toString();
         adapter.append(entry(tenantId, "CREATED", resourceId, Instant.now())).await().indefinitely();
 
-        try (var connection = dataSource(tenantId).getConnection();
+        try (var connection = adminDataSource().getConnection();
              var statement = connection.prepareStatement(
                      "TRUNCATE TABLE platform_audit")) {
             assertThatThrownBy(statement::executeUpdate)
@@ -128,11 +136,19 @@ class PostgresAuditStoreAdapterTest {
     private static PGSimpleDataSource dataSource(UUID tenant) {
         PGSimpleDataSource dataSource = new PGSimpleDataSource();
         dataSource.setURL(POSTGRES.getJdbcUrl());
-        dataSource.setUser(POSTGRES.getUsername());
-        dataSource.setPassword(POSTGRES.getPassword());
+        dataSource.setUser("numou_audit_app");
+        dataSource.setPassword("audit-test-password");
         if (tenant != null) {
             dataSource.setOptions("-c app.tenant_id=" + tenant);
         }
+        return dataSource;
+    }
+
+    private static PGSimpleDataSource adminDataSource() {
+        PGSimpleDataSource dataSource = new PGSimpleDataSource();
+        dataSource.setURL(POSTGRES.getJdbcUrl());
+        dataSource.setUser(POSTGRES.getUsername());
+        dataSource.setPassword(POSTGRES.getPassword());
         return dataSource;
     }
 }
