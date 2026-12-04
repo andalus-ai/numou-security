@@ -24,18 +24,60 @@ class PostgresAuditStoreAdapterTest {
             new PostgreSQLContainer<>("postgres:16-alpine");
 
     static UUID tenantId;
+    static String legacyResourceId;
     static PostgresAuditStoreAdapter adapter;
 
     @BeforeAll
     static void migrateAndCreateAdapter() {
         tenantId = UUID.randomUUID();
+        legacyResourceId = "legacy-audit-row";
         PGSimpleDataSource migrationDataSource = dataSource(null);
+        try (var connection = migrationDataSource.getConnection();
+             var statement = connection.createStatement()) {
+            statement.execute("""
+                    CREATE TABLE platform_audit (
+                        audit_id bigserial PRIMARY KEY,
+                        tenant_id uuid NOT NULL,
+                        actor text NOT NULL,
+                        action text NOT NULL,
+                        resource text NOT NULL,
+                        resource_id text NOT NULL DEFAULT '',
+                        occurred_at timestamptz NOT NULL,
+                        correlation_id text NOT NULL DEFAULT '',
+                        changes text NOT NULL DEFAULT ''
+                    )
+                    """);
+            try (var insert = connection.prepareStatement("""
+                    INSERT INTO platform_audit
+                        (tenant_id, actor, action, resource, resource_id, occurred_at, correlation_id, changes)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """)) {
+                insert.setObject(1, tenantId);
+                insert.setString(2, "legacy-actor");
+                insert.setString(3, "LEGACY_CREATED");
+                insert.setString(4, "invoice");
+                insert.setString(5, legacyResourceId);
+                insert.setObject(6, java.time.OffsetDateTime.parse("2026-01-01T00:00:00Z"));
+                insert.setString(7, "legacy-correlation");
+                insert.setString(8, "{}");
+                insert.executeUpdate();
+            }
+        } catch (java.sql.SQLException failure) {
+            throw new IllegalStateException("Unable to prepare legacy Core audit schema", failure);
+        }
         Flyway.configure()
                 .dataSource(migrationDataSource)
                 .locations("classpath:db/migration")
                 .load()
                 .migrate();
         adapter = new PostgresAuditStoreAdapter(dataSource(tenantId));
+    }
+
+    @Test
+    void adoptsExistingCoreAuditRowsWithoutRewritingHistory() {
+        assertThat(adapter.findByResource("invoice", legacyResourceId).await().indefinitely())
+                .extracting(AuditEntry::action)
+                .containsExactly("LEGACY_CREATED");
     }
 
     @Test
