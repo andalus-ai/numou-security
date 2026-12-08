@@ -66,7 +66,9 @@ class AesGcmEnvelopeEncryptionAdapterTest {
         var adapter = new AesGcmEnvelopeEncryptionAdapter(new InMemoryKek());
         assertThrows(IllegalArgumentException.class, () -> adapter.decrypt(SCOPE, "kek-v1",
                 "AES/CBC/PKCS5Padding", 1, new byte[64]));
-        assertThrows(IllegalArgumentException.class, () -> adapter.decrypt(SCOPE, "kek-v1",
+        // Unsupported metadata is rejected before parsing; malformed opaque frames
+        // are deliberately normalized to SecurityException to avoid exposing parser details.
+        assertThrows(SecurityException.class, () -> adapter.decrypt(SCOPE, "kek-v1",
                 AesGcmEnvelopeEncryptionAdapter.ALGORITHM, 1, new byte[64]));
     }
 
