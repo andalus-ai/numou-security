@@ -191,7 +191,7 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
                 .decode(ByteBuffer.wrap(bytes));
         char[] chars = new char[buffer.remaining()];
         buffer.get(chars);
-        if (buffer.hasArray()) Arrays.fill(buffer.array(), '\\0');
+        if (buffer.hasArray()) Arrays.fill(buffer.array(), '\0');
         return chars;
     }
 
