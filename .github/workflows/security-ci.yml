@@ -70,14 +70,14 @@ jobs:
           print(f"Validated {len(expected)} active modules and {len(managed)} BOM-managed artifacts")
           PY
 
-  audit-postgres-integration:
-    name: Security Audit PostgreSQL integration
+  core-consumer-compatibility:
+    name: Clean-room Core to Security consumer build
     if: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Checkout Core parent, BOM and Foundation source
+      - name: Checkout current Core source
         uses: actions/checkout@v4
         with:
           repository: andalus-ai/numu
@@ -88,45 +88,30 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Install shared Core parent, BOM and Foundation artifacts
-        run: >-
-          mvn -B -ntp
-          -Dmaven.wagon.http.retryHandler.count=5
-          -Daether.connector.http.retryHandler.count=8
-          -Daether.connector.http.retryHandler.interval=5000
-          -Daether.connector.http.retryHandler.intervalMax=30000
-          -Daether.transport.http.retryHandler.count=8
-          -Daether.transport.http.retryHandler.interval=5000
-          -f numu/core/pom.xml
-          -pl parent,bom,foundation/numou-foundation-domain,foundation/numou-foundation-application,foundation/numou-foundation-testing
-          -am
-          install
-          -DskipTests
-      - name: Configure read access to Core Maven packages
-        env:
-          GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and install Core reactor into an isolated Maven repository
         run: |
-          mkdir -p ~/.m2
-          cat > ~/.m2/settings.xml <<XML
-          <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0">
-            <servers>
-              <server><id>github</id><username>${GITHUB_ACTOR}</username><password>${GITHUB_TOKEN}</password></server>
-            </servers>
-          </settings>
-          XML
-      - name: Verify Security audit adapter and reactor prerequisites
-        run: >-
-          mvn -B -ntp
-          -Dmaven.wagon.http.retryHandler.count=5
-          -Daether.connector.http.retryHandler.count=8
-          -Daether.connector.http.retryHandler.interval=5000
-          -Daether.connector.http.retryHandler.intervalMax=30000
-          -Daether.transport.http.retryHandler.count=8
-          -Daether.transport.http.retryHandler.interval=5000
-          -pl security-audit-postgres
-          -am
-          verify
+          mvn -B -ntp \\
+            -Dmaven.repo.local="$RUNNER_TEMP/numou-security-consumer-m2" \\
+            -Dmaven.wagon.http.retryHandler.count=5 \\
+            -Daether.connector.http.retryHandler.count=8 \\
+            -Daether.connector.http.retryHandler.interval=5000 \\
+            -Daether.connector.http.retryHandler.intervalMax=30000 \\
+            -Daether.transport.http.retryHandler.count=8 \\
+            -Daether.transport.http.retryHandler.interval=5000 \\
+            -f numu/core/pom.xml \\
+            install -DskipTests
+      - name: Verify the complete Security and Vault reactor against installed Core artifacts
+        run: |
+          mvn -B -ntp \\
+            -Dmaven.repo.local="$RUNNER_TEMP/numou-security-consumer-m2" \\
+            -Dmaven.wagon.http.retryHandler.count=5 \\
+            -Daether.connector.http.retryHandler.count=8 \\
+            -Daether.connector.http.retryHandler.interval=5000 \\
+            -Daether.connector.http.retryHandler.intervalMax=30000 \\
+            -Daether.transport.http.retryHandler.count=8 \\
+            -Daether.transport.http.retryHandler.interval=5000 \\
+            -Daether.transport.http.retryHandler.intervalMax=30000 \\
+            verify
 
   maven-verify:
     name: Maven verify against Core packages
