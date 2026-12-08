@@ -90,27 +90,27 @@ jobs:
           cache: maven
       - name: Build and install Core reactor into an isolated Maven repository
         run: |
-          mvn -B -ntp \\
-            -Dmaven.repo.local="$RUNNER_TEMP/numou-security-consumer-m2" \\
-            -Dmaven.wagon.http.retryHandler.count=5 \\
-            -Daether.connector.http.retryHandler.count=8 \\
-            -Daether.connector.http.retryHandler.interval=5000 \\
-            -Daether.connector.http.retryHandler.intervalMax=30000 \\
-            -Daether.transport.http.retryHandler.count=8 \\
-            -Daether.transport.http.retryHandler.interval=5000 \\
-            -f numu/core/pom.xml \\
+          mvn -B -ntp \
+            -Dmaven.repo.local="$RUNNER_TEMP/numou-security-consumer-m2" \
+            -Dmaven.wagon.http.retryHandler.count=5 \
+            -Daether.connector.http.retryHandler.count=8 \
+            -Daether.connector.http.retryHandler.interval=5000 \
+            -Daether.connector.http.retryHandler.intervalMax=30000 \
+            -Daether.transport.http.retryHandler.count=8 \
+            -Daether.transport.http.retryHandler.interval=5000 \
+            -f numu/core/pom.xml \
             install -DskipTests
       - name: Verify the complete Security and Vault reactor against installed Core artifacts
         run: |
-          mvn -B -ntp \\
-            -Dmaven.repo.local="$RUNNER_TEMP/numou-security-consumer-m2" \\
-            -Dmaven.wagon.http.retryHandler.count=5 \\
-            -Daether.connector.http.retryHandler.count=8 \\
-            -Daether.connector.http.retryHandler.interval=5000 \\
-            -Daether.connector.http.retryHandler.intervalMax=30000 \\
-            -Daether.transport.http.retryHandler.count=8 \\
-            -Daether.transport.http.retryHandler.interval=5000 \\
-            -Daether.transport.http.retryHandler.intervalMax=30000 \\
+          mvn -B -ntp \
+            -Dmaven.repo.local="$RUNNER_TEMP/numou-security-consumer-m2" \
+            -Dmaven.wagon.http.retryHandler.count=5 \
+            -Daether.connector.http.retryHandler.count=8 \
+            -Daether.connector.http.retryHandler.interval=5000 \
+            -Daether.connector.http.retryHandler.intervalMax=30000 \
+            -Daether.transport.http.retryHandler.count=8 \
+            -Daether.transport.http.retryHandler.interval=5000 \
+            -Daether.transport.http.retryHandler.intervalMax=30000 \
             verify
 
   maven-verify:
@@ -145,6 +145,6 @@ jobs:
           XML
       - name: Verify Security and Vault reactor from an empty Maven repository
         run: |
-          mvn -B -ntp -U \\
-            -Dmaven.repo.local="$RUNNER_TEMP/numou-security-empty-m2" \\
+          mvn -B -ntp -U \
+            -Dmaven.repo.local="$RUNNER_TEMP/numou-security-empty-m2" \
             verify
