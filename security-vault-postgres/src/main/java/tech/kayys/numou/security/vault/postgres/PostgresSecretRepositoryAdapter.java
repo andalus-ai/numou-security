@@ -207,7 +207,7 @@ public final class PostgresSecretRepositoryAdapter implements SecretRepositoryPo
                     """)) {
                 bindScope(statement, tenantId, vaultId, secretId);
                 try (ResultSet result = statement.executeQuery()) {
-                    return result.next() ? Optional.of(map(result)) : Optional.empty();
+                    return result.next() ? Optional.of(map(result)) : Optional.<EncryptedSecret>empty();
                 }
             } catch (SQLException failure) {
                 throw new VaultPersistenceException("Unable to read latest secret version", failure);
@@ -227,7 +227,7 @@ public final class PostgresSecretRepositoryAdapter implements SecretRepositoryPo
                 bindScope(statement, tenantId, vaultId, secretId);
                 statement.setInt(4, version);
                 try (ResultSet result = statement.executeQuery()) {
-                    return result.next() ? Optional.of(map(result)) : Optional.empty();
+                    return result.next() ? Optional.of(map(result)) : Optional.<EncryptedSecret>empty();
                 }
             } catch (SQLException failure) {
                 throw new VaultPersistenceException("Unable to read secret version", failure);
