@@ -17,6 +17,8 @@ EXPECTED = {
     "security-vault-application": "numou-security-vault-application",
     "security-vault-postgres": "numou-security-vault-postgres",
     "security-vault-crypto": "numou-security-vault-crypto",
+}
+LEGACY_EXCLUDED = {
     "vault-secret": "numou-security-vault-secret",
     "vault-secret-cloud": "numou-security-vault-secret-cloud",
 }
@@ -51,6 +53,8 @@ try:
     modules = [n.text.strip() for n in root.findall("m:modules/m:module", NS)]
     if modules != EXPECTED_MODULES:
         fail(f"root modules mismatch: expected {EXPECTED_MODULES}, got {modules}")
+    if set(modules) & set(LEGACY_EXCLUDED):
+        fail("legacy secret modules must remain outside the active release reactor")
 
     root_imports = {
         value(d, "m:artifactId")
@@ -86,6 +90,8 @@ try:
     }
     if managed != internal_artifacts:
         fail(f"Security BOM managed artifacts mismatch: missing={sorted(internal_artifacts-managed)}, extra={sorted(managed-internal_artifacts)}")
+    if managed & set(LEGACY_EXCLUDED.values()):
+        fail("legacy secret artifacts must remain outside the published Security BOM")
     bom_imports = [
         value(d, "m:artifactId")
         for d in bom.findall("m:dependencyManagement/m:dependencies/m:dependency", NS)
