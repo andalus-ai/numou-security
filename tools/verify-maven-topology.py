@@ -12,7 +12,6 @@ EXPECTED = {
     "security-application": "numou-security-application",
     "security-adapter": "numou-security-adapter",
     "security-audit-postgres": "numou-security-audit-postgres",
-    "social-graph-adapter": "numou-security-social-graph-adapter",
     "security-vault-domain": "numou-security-vault-domain",
     "security-vault-spi": "numou-security-vault-spi",
     "security-vault-application": "numou-security-vault-application",
