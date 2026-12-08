@@ -73,7 +73,7 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
             encrypted = cipher.doFinal(clearBytes);
             byte[] frame = frame(nonce, wrappedKey, encrypted);
             return new EncryptedPayload(ALGORITHM, FORMAT_VERSION, keyId, frame);
-        } catch (GeneralSecurityException e) {
+        } catch (GeneralSecurityException | IOException e) {
             throw new IllegalStateException("vault encryption failed", e);
         } finally {
             wipe(dataKey, nonce, clearBytes, wrappedKey, wrappingInput, encrypted);
@@ -191,7 +191,7 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
                 .decode(ByteBuffer.wrap(bytes));
         char[] chars = new char[buffer.remaining()];
         buffer.get(chars);
-        if (buffer.hasArray()) Arrays.fill(buffer.array(), '\\0');
+        if (buffer.hasArray()) Arrays.fill(buffer.array(), '\0');
         return chars;
     }
 

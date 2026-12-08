@@ -143,6 +143,12 @@ class VaultPolicyEvaluatorTest {
         return evaluator.evaluate(tenant, principal, roles, identity, vault, secret, operation, rules, now);
     }
 
+    private VaultPolicyDecision evaluate(UUID tenant, UUID principal, VaultId vault, SecretId secret,
+            VaultOperation operation, List<VaultPolicyRule> rules, Instant evaluationTime) {
+        return evaluator.evaluate(tenant, principal, Set.of(), null, vault, secret,
+                operation, rules, evaluationTime);
+    }
+
     private VaultPolicyRule rule(UUID tenant, UUID principal, VaultId vault, SecretId secret,
             VaultOperation operation, VaultPolicyEffect effect, long version,
             Instant from, Instant until) {

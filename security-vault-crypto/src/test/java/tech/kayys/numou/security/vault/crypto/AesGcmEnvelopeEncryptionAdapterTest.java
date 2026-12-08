@@ -33,8 +33,8 @@ class AesGcmEnvelopeEncryptionAdapterTest {
         assertArrayEquals(input, restored);
         assertFalse(new String(first.ciphertext()).contains("sensitive-token"));
         assertEquals(2, kek.wraps);
-        Arrays.fill(input, '\\0');
-        Arrays.fill(restored, '\\0');
+        Arrays.fill(input, '\0');
+        Arrays.fill(restored, '\0');
     }
 
     @Test
