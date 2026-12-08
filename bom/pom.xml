@@ -14,7 +14,7 @@
     <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>Numou Security BOM</name>
-    <description>Version alignment for Security, Vault and secret-management artifacts.</description>
+    <description>Version alignment for Security and Vault capability artifacts.</description>
     <repositories>
         <repository>
             <id>github</id>
@@ -85,16 +85,6 @@
             <dependency>
                 <groupId>tech.kayys.numou</groupId>
                 <artifactId>numou-security-vault-crypto</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>tech.kayys.numou</groupId>
-                <artifactId>numou-security-vault-secret</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>tech.kayys.numou</groupId>
-                <artifactId>numou-security-vault-secret-cloud</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

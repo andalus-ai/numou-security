@@ -8,14 +8,13 @@ Security is a reusable capability repository in the Numou platform.
 - Authentication and request-security adapters
 - Append-only security audit contracts and adapters
 - Vault domain, SPI, application and persistence/cryptographic adapters
-- Secret-management modules, including cloud integration
 - No Social Graph implementation is published by this repository; cross-capability authorization wiring belongs in a host composition layer
 
 ## Ownership boundaries
 
 - Core (andalus-ai/numu) owns Foundation, tenant lifecycle/context, runtime and shared platform contracts.
 - Identity (numou-identity) owns users, principals, credentials and organization identity.
-- Security (this repository) owns authentication/authorization policy services, security audit, vault and secret-management behavior.
+- Security (this repository) owns authentication/authorization policy services, security audit and the active Vault capability.
 - Tenant membership is not an application role. Authorization must evaluate the authenticated subject, verified tenant context, resource, action and relevant policy context.
 - This repository consumes Core and Identity contracts; Core must never depend on this repository.
 
@@ -59,16 +58,14 @@ The token needs package read access to the Core repository and package write acc
 
 ## Build
 
+```bash
 mvn -B -ntp verify
+```
 
-A clean independent build is not claimed by the source-transfer commit. It requires the neutral parent, shared platform BOM and all consumed Core artifacts to be published and accessible. CI should verify the full reactor with a clean local Maven repository before release.
-
-## Source provenance
-
-The source files in this repository are transferred from andalus-ai/numu/security/ at source commit 9bd74574796486a3b86312b28f589e30de347885. The transfer preserves 172 source files while replacing the monorepo root POM and legacy shared BOM with repository-specific Maven metadata. The source monorepo remains authoritative until this repository has passed clean build, security tests, package publication and consumer migration gates. Do not delete or disable the source modules as part of this extraction PR.
-Security is an independently versioned capability repository built on the Numou Core Platform.
+A clean independent build requires the neutral parent, shared platform BOM and all consumed Core artifacts to be published and accessible. CI verifies the active reactor against a clean local Maven repository populated from the current Core source.
 
 ## Ownership
+
 - Authentication: credential verification, password hashing and upgrade, MFA, sessions and federation security.
 - Authorization: contextual RBAC/ABAC, permission and policy evaluation, resource/action decisions and enforcement contracts.
 - Security audit: authentication, credential lifecycle and policy-decision security records.
@@ -78,6 +75,7 @@ Security is an independently versioned capability repository built on the Numou 
 Identity owns canonical principals and profile records. Core (`numu`) owns tenant lifecycle and tenant context. Tenant membership is not an implicit role grant. Business audit facts remain owned by their business capabilities.
 
 ## Build prerequisites
+
 - Java 21.
 - Published `tech.kayys.numou:numou-parent:0.1.0-SNAPSHOT` and Core platform BOM `tech.kayys.numou:numou-bom:0.1.0-SNAPSHOT`.
 - Core Foundation and other platform contracts referenced by the active Security/Vault reactor.
@@ -85,15 +83,14 @@ Identity owns canonical principals and profile records. Core (`numu`) owns tenan
 
 Configure credentials using environment-backed Maven settings; never commit tokens.
 
-## Build
-```bash
-mvn -B -ntp verify
-```
-
 A clean independent build is not accepted until the parent, Core BOM and all required Core artifacts resolve from GitHub Packages in a clean environment.
 
 ## Scope notes
-The source contains two legacy vault POM roots, `vault-secret/` and `vault-secret-cloud/`, which are not declared in the active `security/pom.xml` reactor. They are intentionally excluded until their status and intended ownership are reviewed. The `social-graph-adapter/` source is retained as a migration artifact but excluded from the active reactor and Security BOM. Current Core `main` has no Social Graph source reactor or published public contract to build against. Re-enable this integration only after a separately owned Social Graph capability publishes versioned domain/application contracts; the Security capability must not absorb Social Graph ownership.
+
+The active Maven reactor and Security BOM contain only the supported Security and Vault capability modules. Two older secret-management source trees, `vault-secret/` and `vault-secret-cloud/`, remain in the repository as migration references but are deliberately excluded from both the release reactor and BOM. They currently use obsolete package/API contracts (including runtime secret-resolution and authorization types that are not supplied by this repository's active dependency graph), so they must not be compiled or published as supported artifacts. Reintroduce their functionality only through the active Vault contracts, with explicit dependency ownership, tenant isolation, tests and a clean-room consumer build. Do not delete these source trees as part of this boundary correction.
+
+The `social-graph-adapter/` source is likewise retained as a migration artifact but excluded from the active reactor and Security BOM. Re-enable it only after a separately owned Social Graph capability publishes versioned domain/application contracts; Security must not absorb Social Graph ownership.
 
 ## Source provenance
-Extracted from andalus-ai/numu/security/ at source commit 9bd74574796486a3b86312b28f589e30de347885. Ten active modules and tests/resources retained. Root aggregator and BOM rebuilt; legacy source BOM was incorrectly named numou-bom and included unrelated artifacts. Original monorepo remains authoritative until clean builds, consumer migration and release acceptance pass.
+
+Extracted from andalus-ai/numu/security/ at source commit `9bd74574796486a3b86312b28f589e30de347885`. The source monorepo remains authoritative until clean builds, consumer migration and release acceptance pass.

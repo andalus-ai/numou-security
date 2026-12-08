@@ -28,8 +28,6 @@
         <module>security-vault-application</module>
         <module>security-vault-postgres</module>
         <module>security-vault-crypto</module>
-        <module>vault-secret</module>
-        <module>vault-secret-cloud</module>
     </modules>
     <repositories>
         <repository>

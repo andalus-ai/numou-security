@@ -45,14 +45,15 @@ jobs:
 
           modules = [n.text for n in root.findall("m:modules/m:module", ns)]
           expected = {
-              "security-domain", "security-spi", "security-application", "vault-secret", "vault-secret-cloud",
+              "security-domain", "security-spi", "security-application",
               "security-adapter", "security-audit-postgres",
               "security-vault-domain", "security-vault-spi",
               "security-vault-application", "security-vault-postgres",
               "security-vault-crypto",
           }
+          excluded_legacy = {"vault-secret", "vault-secret-cloud", "social-graph-adapter"}
           assert modules.count("bom") == 1 and set(modules[1:]) == expected
-          assert "social-graph-adapter" not in modules, "Unresolved cross-capability integration must not enter the Security release reactor"
+          assert not (set(modules) & excluded_legacy), "Legacy or unresolved integration modules must stay outside the release reactor"
           for module in modules:
               assert Path(module, "pom.xml").is_file(), f"Missing module POM: {module}"
 
@@ -68,6 +69,7 @@ jobs:
               for module in expected
           }
           assert module_artifacts == managed, (module_artifacts, managed)
+          assert not ({"numou-security-vault-secret", "numou-security-vault-secret-cloud"} & managed)
           print(f"Validated {len(expected)} active modules and {len(managed)} BOM-managed artifacts")
           PY
 
