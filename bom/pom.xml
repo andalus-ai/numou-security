@@ -64,11 +64,6 @@
             </dependency>
             <dependency>
                 <groupId>tech.kayys.numou</groupId>
-                <artifactId>numou-security-social-graph-adapter</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>tech.kayys.numou</groupId>
                 <artifactId>numou-security-vault-domain</artifactId>
                 <version>${project.version}</version>
             </dependency>

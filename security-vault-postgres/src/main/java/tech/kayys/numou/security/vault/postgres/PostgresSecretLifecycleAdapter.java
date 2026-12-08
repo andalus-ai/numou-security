@@ -38,7 +38,7 @@ public final class PostgresSecretLifecycleAdapter implements SecretLifecyclePort
                 try (ResultSet result = statement.executeQuery()) {
                     return result.next()
                             ? Optional.of(SecretStatus.valueOf(result.getString(1)))
-                            : Optional.empty();
+                            : Optional.<SecretStatus>empty();
                 }
             } catch (SQLException failure) {
                 throw new VaultPersistenceException("Unable to read secret lifecycle", failure);

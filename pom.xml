@@ -22,7 +22,7 @@
         <module>security-application</module>
         <module>security-adapter</module>
         <module>security-audit-postgres</module>
-        <module>social-graph-adapter</module>
+        <!-- Social Graph integration is preserved outside the release reactor until its public capability contract is independently available. -->
         <module>security-vault-domain</module>
         <module>security-vault-spi</module>
         <module>security-vault-application</module>
