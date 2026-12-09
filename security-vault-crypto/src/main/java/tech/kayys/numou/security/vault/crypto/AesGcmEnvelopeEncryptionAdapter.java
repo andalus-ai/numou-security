@@ -56,6 +56,8 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
         byte[] wrappedKey = null;
         byte[] wrappingInput = null;
         byte[] encrypted = null;
+        byte[] associatedData = null;
+        byte[] envelopeFrame = null;
         try {
             random.nextBytes(dataKey);
             random.nextBytes(nonce);
@@ -69,14 +71,17 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(dataKey, "AES"),
                     new GCMParameterSpec(TAG_BITS, nonce));
-            cipher.updateAAD(aad(scope, keyId));
+            associatedData = aad(scope, keyId);
+            cipher.updateAAD(associatedData);
             encrypted = cipher.doFinal(clearBytes);
-            byte[] frame = frame(nonce, wrappedKey, encrypted);
-            return new EncryptedPayload(ALGORITHM, FORMAT_VERSION, keyId, frame);
+            envelopeFrame = frame(nonce, wrappedKey, encrypted);
+            // EncryptedPayload takes a defensive copy; wipe the temporary frame below.
+            return new EncryptedPayload(ALGORITHM, FORMAT_VERSION, keyId, envelopeFrame);
         } catch (GeneralSecurityException | IOException e) {
             throw new IllegalStateException("vault encryption failed", e);
         } finally {
-            wipe(dataKey, nonce, clearBytes, wrappedKey, wrappingInput, encrypted);
+            wipe(dataKey, nonce, clearBytes, wrappedKey, wrappingInput, encrypted,
+                    associatedData, envelopeFrame);
         }
     }
 
@@ -96,6 +101,7 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
         byte[] encrypted = null;
         byte[] clearBytes = null;
         byte[] unwrapInput = null;
+        byte[] associatedData = null;
         try {
             Envelope envelope = parse(ciphertext);
             nonce = envelope.nonce();
@@ -108,13 +114,14 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(dataKey, "AES"),
                     new GCMParameterSpec(TAG_BITS, nonce));
-            cipher.updateAAD(aad(scope, keyId));
+            associatedData = aad(scope, keyId);
+            cipher.updateAAD(associatedData);
             clearBytes = cipher.doFinal(encrypted);
             return decode(clearBytes);
         } catch (GeneralSecurityException | IOException e) {
             throw new SecurityException("vault authentication or decryption failed", e);
         } finally {
-            wipe(dataKey, nonce, wrappedKey, encrypted, clearBytes, unwrapInput);
+            wipe(dataKey, nonce, wrappedKey, encrypted, clearBytes, unwrapInput, associatedData);
         }
     }
 
@@ -151,21 +158,34 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
     }
 
     private static Envelope parse(byte[] frame) throws IOException {
+        byte[] nonce = null;
+        byte[] wrapped = null;
+        byte[] encrypted = null;
+        boolean transferred = false;
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(frame))) {
             if (in.readInt() != MAGIC || in.readUnsignedByte() != FORMAT_VERSION)
                 throw new IOException("unknown envelope frame");
             int nonceLength = in.readUnsignedByte();
             if (nonceLength != NONCE_BYTES) throw new IOException("invalid nonce length");
-            byte[] nonce = in.readNBytes(nonceLength);
+            nonce = in.readNBytes(nonceLength);
+            if (nonce.length != nonceLength) throw new EOFException();
             int wrappedLength = in.readInt();
-            if (wrappedLength < 1 || wrappedLength > MAX_WRAPPED_KEY_BYTES) throw new IOException("invalid wrapped key length");
-            byte[] wrapped = in.readNBytes(wrappedLength);
+            if (wrappedLength < 1 || wrappedLength > MAX_WRAPPED_KEY_BYTES)
+                throw new IOException("invalid wrapped key length");
+            wrapped = in.readNBytes(wrappedLength);
             if (wrapped.length != wrappedLength) throw new EOFException();
             int encryptedLength = in.readInt();
-            if (encryptedLength < 16 || encryptedLength > MAX_CIPHERTEXT_BYTES) throw new IOException("invalid ciphertext length");
-            byte[] encrypted = in.readNBytes(encryptedLength);
-            if (encrypted.length != encryptedLength || in.read() != -1) throw new IOException("truncated or trailing envelope data");
+            if (encryptedLength < 16 || encryptedLength > MAX_CIPHERTEXT_BYTES)
+                throw new IOException("invalid ciphertext length");
+            encrypted = in.readNBytes(encryptedLength);
+            if (encrypted.length != encryptedLength || in.read() != -1)
+                throw new IOException("truncated or trailing envelope data");
+            transferred = true;
             return new Envelope(nonce, wrapped, encrypted);
+        } finally {
+            // On malformed input, buffers allocated before the parse failure never
+            // reach decrypt's finally block, so wipe them here.
+            if (!transferred) wipe(nonce, wrapped, encrypted);
         }
     }
 
