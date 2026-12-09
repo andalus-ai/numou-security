@@ -72,6 +72,27 @@ class AesGcmEnvelopeEncryptionAdapterTest {
                 AesGcmEnvelopeEncryptionAdapter.ALGORITHM, 1, new byte[64]));
     }
 
+    @Test
+    void rejectsOversizedPlaintextBeforeCallingTheKms() {
+        InMemoryKek kek = new InMemoryKek();
+        var adapter = new AesGcmEnvelopeEncryptionAdapter(kek);
+        char[] oversized = new char[5 * 1024 * 1024 + 1];
+        Arrays.fill(oversized, 'x');
+        assertThrows(IllegalArgumentException.class, () -> adapter.encrypt(SCOPE, oversized));
+        assertEquals(0, kek.wraps, "oversized input must be rejected before KMS use");
+        Arrays.fill(oversized, '\0');
+    }
+
+    @Test
+    void rejectsOversizedCiphertextBeforeCallingTheKms() {
+        InMemoryKek kek = new InMemoryKek();
+        var adapter = new AesGcmEnvelopeEncryptionAdapter(kek);
+        byte[] oversized = new byte[16 * 1024 * 1024 + 1];
+        assertThrows(IllegalArgumentException.class, () -> adapter.decrypt(SCOPE, "test-kek-v1",
+                AesGcmEnvelopeEncryptionAdapter.ALGORITHM, 1, oversized));
+        assertEquals(0, kek.wraps, "oversized input must be rejected before KMS use");
+    }
+
     private static final class InMemoryKek implements KeyEncryptionPort {
         private final byte[] kek = new byte[32];
         private int wraps;

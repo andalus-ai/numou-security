@@ -32,6 +32,11 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
     private static final int TAG_BITS = 128;
     private static final int MAX_WRAPPED_KEY_BYTES = 16 * 1024;
     private static final int MAX_CIPHERTEXT_BYTES = 16 * 1024 * 1024;
+    // A char[] bound is checked before UTF-8 encoding; 5 Mi Java chars can
+    // encode to at most 15 MiB, leaving room for framing, a wrapped key and tag.
+    private static final int MAX_PLAINTEXT_CHARS = 5 * 1024 * 1024;
+    private static final int MAX_PLAINTEXT_BYTES =
+            MAX_CIPHERTEXT_BYTES - MAX_WRAPPED_KEY_BYTES - 64;
     private static final int MAGIC = 0x4E565431; // NVT1
 
     private final KeyEncryptionPort keys;
@@ -49,7 +54,11 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
     @Override
     public EncryptedPayload encrypt(EncryptionScope scope, char[] plaintext) {
         Objects.requireNonNull(scope, "scope is required");
-        if (plaintext == null || plaintext.length == 0) throw new IllegalArgumentException("plaintext is required");
+        if (plaintext == null || plaintext.length == 0)
+            throw new IllegalArgumentException("plaintext is required");
+        if (plaintext.length > MAX_PLAINTEXT_CHARS)
+            throw new IllegalArgumentException("secret exceeds the maximum plaintext size");
+
         byte[] dataKey = new byte[DEK_BYTES];
         byte[] nonce = new byte[NONCE_BYTES];
         byte[] clearBytes = null;
@@ -61,6 +70,8 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
             random.nextBytes(nonce);
             String keyId = requireKeyId(keys.activeKeyId(scope.tenantId()));
             clearBytes = encode(plaintext);
+            if (clearBytes.length > MAX_PLAINTEXT_BYTES)
+                throw new IllegalArgumentException("secret exceeds the maximum plaintext size");
             wrappingInput = dataKey.clone();
             wrappedKey = keys.wrap(scope.tenantId(), keyId, wrappingInput);
             if (wrappedKey == null || wrappedKey.length == 0 || wrappedKey.length > MAX_WRAPPED_KEY_BYTES)
@@ -71,7 +82,13 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
                     new GCMParameterSpec(TAG_BITS, nonce));
             cipher.updateAAD(aad(scope, keyId));
             encrypted = cipher.doFinal(clearBytes);
+            if ((long) encrypted.length + wrappedKey.length + 37 > MAX_CIPHERTEXT_BYTES)
+                throw new IllegalArgumentException("encrypted envelope exceeds the maximum size");
             byte[] frame = frame(nonce, wrappedKey, encrypted);
+            if (frame.length > MAX_CIPHERTEXT_BYTES) {
+                wipe(frame);
+                throw new IllegalArgumentException("encrypted envelope exceeds the maximum size");
+            }
             return new EncryptedPayload(ALGORITHM, FORMAT_VERSION, keyId, frame);
         } catch (GeneralSecurityException | IOException e) {
             throw new IllegalStateException("vault encryption failed", e);
@@ -110,6 +127,8 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
                     new GCMParameterSpec(TAG_BITS, nonce));
             cipher.updateAAD(aad(scope, keyId));
             clearBytes = cipher.doFinal(encrypted);
+            if (clearBytes.length > MAX_PLAINTEXT_BYTES)
+                throw new GeneralSecurityException("decrypted secret exceeds the maximum size");
             return decode(clearBytes);
         } catch (GeneralSecurityException | IOException e) {
             throw new SecurityException("vault authentication or decryption failed", e);
@@ -157,14 +176,18 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
             int nonceLength = in.readUnsignedByte();
             if (nonceLength != NONCE_BYTES) throw new IOException("invalid nonce length");
             byte[] nonce = in.readNBytes(nonceLength);
+            if (nonce.length != nonceLength) throw new EOFException();
             int wrappedLength = in.readInt();
-            if (wrappedLength < 1 || wrappedLength > MAX_WRAPPED_KEY_BYTES) throw new IOException("invalid wrapped key length");
+            if (wrappedLength < 1 || wrappedLength > MAX_WRAPPED_KEY_BYTES)
+                throw new IOException("invalid wrapped key length");
             byte[] wrapped = in.readNBytes(wrappedLength);
             if (wrapped.length != wrappedLength) throw new EOFException();
             int encryptedLength = in.readInt();
-            if (encryptedLength < 16 || encryptedLength > MAX_CIPHERTEXT_BYTES) throw new IOException("invalid ciphertext length");
+            if (encryptedLength < 16 || encryptedLength > MAX_CIPHERTEXT_BYTES)
+                throw new IOException("invalid ciphertext length");
             byte[] encrypted = in.readNBytes(encryptedLength);
-            if (encrypted.length != encryptedLength || in.read() != -1) throw new IOException("truncated or trailing envelope data");
+            if (encrypted.length != encryptedLength || in.read() != -1)
+                throw new IOException("truncated or trailing envelope data");
             return new Envelope(nonce, wrapped, encrypted);
         }
     }
