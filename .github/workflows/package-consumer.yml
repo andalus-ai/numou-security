@@ -1,0 +1,76 @@
+name: Published Package Consumer
+
+on:
+  workflow_dispatch:
+    inputs:
+      security_version:
+        description: Published Numou Security version (for example 0.1.0-SNAPSHOT or 1.0.0)
+        required: true
+        default: 0.1.0-SNAPSHOT
+        type: string
+      core_version:
+        description: Published Numou Core version providing numou-parent and numou-bom
+        required: true
+        default: 0.1.0-SNAPSHOT
+        type: string
+  workflow_run:
+    workflows: ["Security Release"]
+    types: [completed]
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: published-package-consumer-${{ github.event_name == 'workflow_dispatch' && inputs.security_version || github.event.workflow_run.head_sha }}
+  cancel-in-progress: true
+
+jobs:
+  consumer:
+    name: Resolve published BOM and all Security artifacts
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SECURITY_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.security_version || '0.1.0-SNAPSHOT' }}
+      CORE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.core_version || '0.1.0-SNAPSHOT' }}
+    steps:
+      - name: Checkout consumer verification scripts
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || github.event.workflow_run.head_sha }}
+
+      - name: Set up Java and authenticated Maven repositories
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          server-id: github
+          server-username: GITHUB_ACTOR
+          server-password: GITHUB_TOKEN
+
+      - name: Generate independent downstream consumer
+        run: python3 tools/create-package-consumer.py
+
+      - name: Resolve published BOM and every published artifact
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mvn -B -ntp -U \
+            -Dmaven.repo.local="$RUNNER_TEMP/numou-security-published-m2" \
+            -f "$RUNNER_TEMP/security-package-consumer/pom.xml" \
+            dependency:tree -Dverbose
+
+      - name: Verify all ten artifacts resolve from GitHub Packages
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mvn -B -ntp -U \
+            -Dmaven.repo.local="$RUNNER_TEMP/numou-security-published-m2" \
+            -f "$RUNNER_TEMP/security-package-consumer/pom.xml" \
+            dependency:build-classpath \
+            -Dmdep.outputFile="$RUNNER_TEMP/security-package-consumer/classpath.txt"
+          python3 tools/verify-package-consumer.py "$RUNNER_TEMP/security-package-consumer/classpath.txt"
