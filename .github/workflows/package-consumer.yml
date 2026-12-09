@@ -8,11 +8,6 @@ on:
         required: true
         default: 0.1.0-SNAPSHOT
         type: string
-      core_version:
-        description: Published Numou Core version providing numou-parent and numou-bom
-        required: true
-        default: 0.1.0-SNAPSHOT
-        type: string
   workflow_run:
     workflows: ["Security Release"]
     types: [completed]
@@ -33,22 +28,33 @@ jobs:
     timeout-minutes: 45
     env:
       SECURITY_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.security_version || '0.1.0-SNAPSHOT' }}
-      CORE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.core_version || '0.1.0-SNAPSHOT' }}
     steps:
       - name: Checkout consumer verification scripts
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || github.event.workflow_run.head_sha }}
 
-      - name: Set up Java and authenticated Maven repositories
+      - name: Set up Java
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
           cache: maven
-          server-id: github
-          server-username: GITHUB_ACTOR
-          server-password: GITHUB_TOKEN
+
+      - name: Configure read-only GitHub Packages credentials
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p ~/.m2
+          cat > ~/.m2/settings.xml <<'XML'
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.2.0">
+            <servers>
+              <server><id>github</id><username>${GITHUB_ACTOR}</username><password>${GITHUB_TOKEN}</password></server>
+              <server><id>numou-security</id><username>${GITHUB_ACTOR}</username><password>${GITHUB_TOKEN}</password></server>
+            </servers>
+          </settings>
+          XML
 
       - name: Generate independent downstream consumer
         run: python3 tools/create-package-consumer.py
