@@ -103,6 +103,43 @@ try:
     if target != "https://maven.pkg.github.com/andalus-ai/numou-security":
         fail("Security BOM must publish to the numou-security GitHub Packages repository")
 
-    print(f"Security Maven topology passed: {len(EXPECTED)} capability modules and {len(internal_artifacts)} BOM-managed artifacts.")
+
+    # Enforce inward-only dependencies between the capability's own modules.
+    # External libraries remain module-specific; these rules prevent accidental
+    # domain/application coupling to persistence and runtime adapters.
+    allowed_internal = {
+        "security-domain": {"numou-foundation"},
+        "security-spi": {"numou-security-domain", "numou-foundation-application"},
+        "security-application": {
+            "numou-security-domain", "numou-security-spi",
+            "numou-foundation-application", "numou-cache-api",
+        },
+        "security-adapter": {
+            "numou-security-application", "numou-foundation-adapter",
+            "numou-cache-adapter", "numou-observability-api",
+            "numou-observability-application",
+        },
+        "security-audit-postgres": {"numou-security-spi"},
+        "security-vault-domain": set(),
+        "security-vault-spi": {"numou-security-vault-domain", "numou-security-domain"},
+        "security-vault-application": {
+            "numou-security-vault-domain", "numou-security-vault-spi",
+            "numou-security-application",
+        },
+        "security-vault-postgres": {"numou-security-vault-domain", "numou-security-vault-spi"},
+        "security-vault-crypto": {"numou-security-vault-spi"},
+    }
+    for module, allowed in allowed_internal.items():
+        pom = parse(ROOT / module / "pom.xml")
+        declared = {
+            value(dep, "m:artifactId")
+            for dep in pom.findall("m:dependencies/m:dependency", NS)
+            if value(dep, "m:groupId") == "tech.kayys.numou"
+        }
+        unexpected = declared - allowed
+        if unexpected:
+            fail(f"{module} has forbidden internal dependencies: {sorted(unexpected)}")
+
+    print(f"Security Maven topology passed: {len(EXPECTED)} capability modules, {len(internal_artifacts)} BOM-managed artifacts and inward-only module boundaries.")
 except (ET.ParseError, AssertionError) as exc:
     fail(str(exc))
