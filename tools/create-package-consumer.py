@@ -24,7 +24,7 @@ artifacts = [
     "numou-security-vault-postgres",
     "numou-security-vault-crypto",
 ]
-dependencies = "\\n".join(
+dependencies = "\n".join(
     f'      <dependency><groupId>tech.kayys.numou</groupId><artifactId>{a}</artifactId></dependency>'
     for a in artifacts
 )
