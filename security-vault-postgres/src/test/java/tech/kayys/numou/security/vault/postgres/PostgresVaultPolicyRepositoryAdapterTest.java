@@ -57,6 +57,13 @@ class PostgresVaultPolicyRepositoryAdapterTest {
                     if (!command.isBlank()) statement.execute(command);
                 }
             }
+            try (InputStream migration = getClass().getResourceAsStream(
+                    "/db/migration/V5__vault_policy_decision_evidence_integrity.sql")) {
+                assertNotNull(migration);
+                for (String command : splitSql(new String(migration.readAllBytes(), StandardCharsets.UTF_8))) {
+                    if (!command.isBlank()) statement.execute(command);
+                }
+            }
         }
     }
 
@@ -155,6 +162,36 @@ class PostgresVaultPolicyRepositoryAdapterTest {
 
 
     @Test
+    void decisionAuditMustReferenceExistingTenantRevisionAndRule() {
+        UUID tenant = UUID.randomUUID();
+        Instant now = Instant.now();
+        VaultId vault = VaultId.generate();
+        SecretId secret = SecretId.generate();
+
+        var unknownRevision = new VaultPolicyDecision(tenant, VaultOperation.READ, VaultPolicyEffect.ALLOW,
+                99, Optional.of(UUID.randomUUID()), "MATCHED_ALLOW", now);
+        assertThrows(RuntimeException.class, () -> decisions.append(new VaultPolicyDecisionAudit(
+                UUID.randomUUID(), "principal:operator", vault, secret, unknownRevision, null))
+                .await().indefinitely());
+
+        UUID actualRule = UUID.randomUUID();
+        policies.publish(tenant, 0, List.of(ruleWithId(tenant, 1, actualRule, now)),
+                "security-admin", "independent-approver", now, VaultPolicyChangeType.PUBLISH, null)
+                .await().indefinitely();
+
+        var foreignRule = new VaultPolicyDecision(tenant, VaultOperation.READ, VaultPolicyEffect.ALLOW,
+                1, Optional.of(UUID.randomUUID()), "MATCHED_ALLOW", now);
+        assertThrows(RuntimeException.class, () -> decisions.append(new VaultPolicyDecisionAudit(
+                UUID.randomUUID(), "principal:operator", vault, secret, foreignRule, null))
+                .await().indefinitely());
+
+        var valid = new VaultPolicyDecision(tenant, VaultOperation.READ, VaultPolicyEffect.ALLOW,
+                1, Optional.of(actualRule), "MATCHED_ALLOW", now);
+        decisions.append(new VaultPolicyDecisionAudit(UUID.randomUUID(), "principal:operator",
+                vault, secret, valid, null)).await().indefinitely();
+    }
+
+    @Test
     void rollbackPublishesFreshRevisionAndRetainsHistoricalSnapshot() throws Exception {
         UUID tenant = UUID.randomUUID();
         UUID principal = UUID.randomUUID();
@@ -213,6 +250,12 @@ class PostgresVaultPolicyRepositoryAdapterTest {
         assertEquals(1, result.decisionsDenied());
         assertEquals(0, other.decisionsAllowed());
         assertEquals(0, other.decisionsDenied());
+    }
+
+    private static VaultPolicyRule ruleWithId(UUID tenant, long revision, UUID ruleId, Instant now) {
+        return new VaultPolicyRule(ruleId, tenant, revision,
+                VaultPolicySubjectType.PRINCIPAL_ID, UUID.randomUUID().toString(), null, null,
+                null, null, VaultOperation.READ, VaultPolicyEffect.ALLOW, now.minusSeconds(1), null);
     }
 
     private static VaultPolicyRule rule(UUID tenant, long revision, UUID principal, Instant now) {
