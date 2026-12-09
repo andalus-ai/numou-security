@@ -1,0 +1,36 @@
+name: Repository Governance
+
+on:
+  pull_request:
+    paths:
+      - ".github/CODEOWNERS"
+      - ".github/dependabot.yml"
+      - ".github/pull_request_template.md"
+      - "SECURITY.md"
+      - "CONTRIBUTING.md"
+      - "tools/verify-repository-governance.py"
+      - ".github/workflows/repository-governance.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repository-governance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  governance:
+    name: Repository governance policy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check whitespace errors
+        run: git diff --check
+      - name: Validate governance configuration
+        run: python3 tools/verify-repository-governance.py
