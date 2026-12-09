@@ -103,7 +103,7 @@ jobs:
             -Daether.transport.http.retryHandler.interval=5000 \
             -f numu/core/pom.xml \
             install -DskipTests
-      - name: Verify the complete Security and Vault reactor against installed Core artifacts
+      - name: Verify and install the complete Security and Vault reactor
         run: |
           mvn -B -ntp \
             -Dmaven.repo.local="$RUNNER_TEMP/numou-security-consumer-m2" \
@@ -114,7 +114,53 @@ jobs:
             -Daether.transport.http.retryHandler.count=8 \
             -Daether.transport.http.retryHandler.interval=5000 \
             -Daether.transport.http.retryHandler.intervalMax=30000 \
-            verify
+            install
+
+      - name: Build an independent downstream consumer using the Security BOM
+        run: |
+          cat > "$RUNNER_TEMP/security-consumer-pom.xml" <<'XML'
+          <project xmlns="http://maven.apache.org/POM/4.0.0"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+            <modelVersion>4.0.0</modelVersion>
+            <groupId>tech.kayys.numou.verification</groupId>
+            <artifactId>security-consumer-smoke</artifactId>
+            <version>1.0.0-SNAPSHOT</version>
+            <dependencyManagement>
+              <dependencies>
+                <dependency>
+                  <groupId>tech.kayys.numou</groupId>
+                  <artifactId>numou-security-bom</artifactId>
+                  <version>0.1.0-SNAPSHOT</version>
+                  <type>pom</type>
+                  <scope>import</scope>
+                </dependency>
+              </dependencies>
+            </dependencyManagement>
+            <dependencies>
+              <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-domain</artifactId></dependency>
+              <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-spi</artifactId></dependency>
+              <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-application</artifactId></dependency>
+              <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-adapter</artifactId></dependency>
+              <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-audit-postgres</artifactId></dependency>
+              <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-vault-domain</artifactId></dependency>
+              <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-vault-spi</artifactId></dependency>
+              <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-vault-application</artifactId></dependency>
+              <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-vault-postgres</artifactId></dependency>
+              <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-vault-crypto</artifactId></dependency>
+            </dependencies>
+          </project>
+          XML
+          mvn -B -ntp \
+            -Dmaven.repo.local="$RUNNER_TEMP/numou-security-consumer-m2" \
+            -Dmaven.wagon.http.retryHandler.count=5 \
+            -Daether.connector.http.retryHandler.count=8 \
+            -Daether.connector.http.retryHandler.interval=5000 \
+            -Daether.connector.http.retryHandler.intervalMax=30000 \
+            -Daether.transport.http.retryHandler.count=8 \
+            -Daether.transport.http.retryHandler.interval=5000 \
+            -Daether.transport.http.retryHandler.intervalMax=30000 \
+            -f "$RUNNER_TEMP/security-consumer-pom.xml" verify
 
   maven-verify:
     name: Maven verify against Core packages
