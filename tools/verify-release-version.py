@@ -8,7 +8,7 @@ from pathlib import Path
 
 NS = {"m": "http://maven.apache.org/POM/4.0.0"}
 tag = os.environ.get("GITHUB_REF_NAME", "")
-if not re.fullmatch(r"v[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?", tag):
+if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", tag):
     sys.exit(f"Invalid release tag: {tag!r}; expected vMAJOR.MINOR.PATCH[-prerelease]")
 release_version = tag[1:]
 root = ET.parse("pom.xml").getroot()
