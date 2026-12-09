@@ -72,6 +72,8 @@ jobs:
           assert not ({"numou-security-vault-secret", "numou-security-vault-secret-cloud"} & managed)
           print(f"Validated {len(expected)} active modules and {len(managed)} BOM-managed artifacts")
           PY
+      - name: Enforce inward-only Security module dependencies
+        run: python3 tools/verify-maven-topology.py
 
   core-consumer-compatibility:
     name: Clean-room Core to Security consumer build
