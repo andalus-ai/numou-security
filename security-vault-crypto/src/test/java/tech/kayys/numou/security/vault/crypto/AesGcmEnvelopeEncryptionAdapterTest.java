@@ -1,6 +1,8 @@
 package tech.kayys.numou.security.vault.crypto;
 
 import org.junit.jupiter.api.Test;
+import tech.kayys.numou.security.vault.domain.SecretId;
+import tech.kayys.numou.security.vault.domain.VaultId;
 import tech.kayys.numou.security.vault.spi.KeyEncryptionPort;
 import tech.kayys.numou.security.vault.spi.SecretEncryptionPort;
 
@@ -11,15 +13,14 @@ import java.util.Arrays;
 import java.util.UUID;
 import java.security.SecureRandom;
 import java.nio.ByteBuffer;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class AesGcmEnvelopeEncryptionAdapterTest {
     private static final UUID TENANT = UUID.randomUUID();
     private static final SecretEncryptionPort.EncryptionScope SCOPE =
-            new SecretEncryptionPort.EncryptionScope(TENANT,
-                    new tech.kayys.numou.security.vault.domain.VaultId(UUID.randomUUID()),
-                    new tech.kayys.numou.security.vault.domain.SecretId(UUID.randomUUID()), 1);
+            new SecretEncryptionPort.EncryptionScope(TENANT, VaultId.generate(), SecretId.generate(), 1);
 
     @Test
     void roundTripsAndUsesDifferentEnvelopeForEachEncryption() {
@@ -48,17 +49,50 @@ class AesGcmEnvelopeEncryptionAdapterTest {
     }
 
     @Test
-    void rejectsCrossTenantAndCrossVersionReplay() {
+    void rejectsReplayAcrossEveryEncryptionScopeDimension() {
         var adapter = new AesGcmEnvelopeEncryptionAdapter(new InMemoryKek());
         var payload = adapter.encrypt(SCOPE, "secret".toCharArray());
-        var otherTenant = new SecretEncryptionPort.EncryptionScope(UUID.randomUUID(),
-                SCOPE.vaultId(), SCOPE.secretId(), SCOPE.version());
-        assertThrows(SecurityException.class, () -> adapter.decrypt(otherTenant,
-                payload.keyId(), payload.algorithm(), payload.formatVersion(), payload.ciphertext()));
-        var otherVersion = new SecretEncryptionPort.EncryptionScope(TENANT,
-                SCOPE.vaultId(), SCOPE.secretId(), 2);
-        assertThrows(SecurityException.class, () -> adapter.decrypt(otherVersion,
-                payload.keyId(), payload.algorithm(), payload.formatVersion(), payload.ciphertext()));
+        List<SecretEncryptionPort.EncryptionScope> alteredScopes = List.of(
+                new SecretEncryptionPort.EncryptionScope(UUID.randomUUID(),
+                        SCOPE.vaultId(), SCOPE.secretId(), SCOPE.version()),
+                new SecretEncryptionPort.EncryptionScope(TENANT,
+                        VaultId.generate(), SCOPE.secretId(), SCOPE.version()),
+                new SecretEncryptionPort.EncryptionScope(TENANT,
+                        SCOPE.vaultId(), SecretId.generate(), SCOPE.version()),
+                new SecretEncryptionPort.EncryptionScope(TENANT,
+                        SCOPE.vaultId(), SCOPE.secretId(), SCOPE.version() + 1));
+        for (var altered : alteredScopes) {
+            assertThrows(SecurityException.class, () -> adapter.decrypt(altered,
+                    payload.keyId(), payload.algorithm(), payload.formatVersion(), payload.ciphertext()));
+        }
+    }
+
+    @Test
+    void rejectsMalformedFramesBeforeCallingKms() {
+        InMemoryKek kek = new InMemoryKek();
+        var adapter = new AesGcmEnvelopeEncryptionAdapter(kek);
+        var payload = adapter.encrypt(SCOPE, "secret".toCharArray());
+        byte[] valid = payload.ciphertext();
+        int wrappedLength = ByteBuffer.wrap(valid).getInt(18);
+        int encryptedLengthOffset = 22 + wrappedLength;
+
+        byte[] badMagic = valid.clone();
+        badMagic[0] ^= 1;
+        byte[] badNonceLength = valid.clone();
+        badNonceLength[5] = 11;
+        byte[] badWrappedLength = valid.clone();
+        ByteBuffer.wrap(badWrappedLength).putInt(18, Integer.MAX_VALUE);
+        byte[] shortCiphertextLength = valid.clone();
+        ByteBuffer.wrap(shortCiphertextLength).putInt(encryptedLengthOffset, 15);
+        byte[] truncated = Arrays.copyOf(valid, valid.length - 1);
+        byte[] trailing = Arrays.copyOf(valid, valid.length + 1);
+
+        for (byte[] malformed : List.of(badMagic, badNonceLength, badWrappedLength,
+                shortCiphertextLength, truncated, trailing)) {
+            assertThrows(SecurityException.class, () -> adapter.decrypt(SCOPE,
+                    payload.keyId(), payload.algorithm(), payload.formatVersion(), malformed));
+        }
+        assertEquals(0, kek.unwraps, "the KMS must not be called until the frame is structurally valid");
     }
 
     @Test
@@ -75,6 +109,7 @@ class AesGcmEnvelopeEncryptionAdapterTest {
     private static final class InMemoryKek implements KeyEncryptionPort {
         private final byte[] kek = new byte[32];
         private int wraps;
+        private int unwraps;
         private final SecureRandom random = new SecureRandom();
         private InMemoryKek() { Arrays.fill(kek, (byte) 7); }
         public String activeKeyId(UUID tenantId) { return "test-kek-v1"; }
@@ -86,6 +121,7 @@ class AesGcmEnvelopeEncryptionAdapterTest {
             return ByteBuffer.allocate(nonce.length + encrypted.length).put(nonce).put(encrypted).array();
         }
         public byte[] unwrap(UUID tenantId, String keyId, byte[] wrappedDataKey) {
+            unwraps++;
             byte[] nonce = Arrays.copyOfRange(wrappedDataKey, 0, 12);
             byte[] encrypted = Arrays.copyOfRange(wrappedDataKey, 12, wrappedDataKey.length);
             return crypt(Cipher.DECRYPT_MODE, encrypted, nonce);
