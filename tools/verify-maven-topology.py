@@ -108,7 +108,7 @@ try:
     # External libraries remain module-specific; these rules prevent accidental
     # domain/application coupling to persistence and runtime adapters.
     allowed_internal = {
-        "security-domain": {"numou-foundation"},
+        "security-domain": {"numou-foundation", "numou-foundation-testing"},
         "security-spi": {"numou-security-domain", "numou-foundation-application"},
         "security-application": {
             "numou-security-domain", "numou-security-spi",
