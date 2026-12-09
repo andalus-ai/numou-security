@@ -12,7 +12,6 @@ def version(name):
     return escape(value)
 
 security = version("SECURITY_VERSION")
-core = version("CORE_VERSION")
 artifacts = [
     "numou-security-domain",
     "numou-security-spi",
@@ -39,7 +38,7 @@ pom = f'''<?xml version="1.0" encoding="UTF-8"?>
   <version>1.0.0</version>
   <repositories>
     <repository><id>github</id><url>https://maven.pkg.github.com/andalus-ai/numu</url><snapshots><enabled>true</enabled></snapshots></repository>
-    <repository><id>github</id><url>https://maven.pkg.github.com/andalus-ai/numou-security</url><snapshots><enabled>true</enabled></snapshots></repository>
+    <repository><id>numou-security</id><url>https://maven.pkg.github.com/andalus-ai/numou-security</url><snapshots><enabled>true</enabled></snapshots></repository>
   </repositories>
   <dependencyManagement><dependencies>
     <dependency>
@@ -55,4 +54,4 @@ pom = f'''<?xml version="1.0" encoding="UTF-8"?>
 directory = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "security-package-consumer"
 directory.mkdir(parents=True, exist_ok=True)
 (directory / "pom.xml").write_text(pom, encoding="utf-8")
-print(f"Generated independent consumer for Security {security}, Core {core}; {len(artifacts)} direct artifacts requested.")
+print(f"Generated independent consumer for Security {security}; {len(artifacts)} direct artifacts requested.")
