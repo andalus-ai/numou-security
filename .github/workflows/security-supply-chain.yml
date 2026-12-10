@@ -21,7 +21,8 @@ concurrency:
 jobs:
   dependency-review:
     name: Review dependency changes
-    if: ${{ github.event_name == 'pull_request' }}
+    # Enable only after the repository Dependency Graph feature is enabled.
+    if: ${{ github.event_name == 'pull_request' && vars.DEPENDENCY_GRAPH_ENABLED == 'true' }}
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -35,14 +36,33 @@ jobs:
   codeql:
     name: CodeQL Java analysis
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
-      - name: Checkout
+      - name: Checkout Security source
         uses: actions/checkout@v4
+      - name: Checkout current Core source for the published parent and BOM
+        uses: actions/checkout@v4
+        with:
+          repository: andalus-ai/numu
+          ref: main
+          path: numu
+      - name: Set up Java and Maven cache
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
         with:
           languages: java-kotlin
-          build-mode: autobuild
+          build-mode: manual
+      # The Security POM inherits numou-parent from Core; autobuild cannot resolve
+      # that private package without cross-repository package credentials.
+      - name: Install Core parent and BOM from source
+        run: mvn -B -ntp -f numu/core/pom.xml install -DskipTests
+      - name: Build Security reactor for CodeQL extraction
+        run: mvn -B -ntp clean package -DskipTests
       - name: Analyze
         uses: github/codeql-action/analyze@v3
         with:
