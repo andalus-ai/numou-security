@@ -1,0 +1,80 @@
+name: Security Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to release
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: security-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Verify, publish and attest Maven artifacts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Validate immutable release coordinates
+        env:
+          GITHUB_REF_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: python3 tools/verify-release-version.py
+
+      - name: Set up Java and GitHub Packages credentials
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          server-id: github
+          server-username: GITHUB_ACTOR
+          server-password: GITHUB_TOKEN
+
+      - name: Verify and publish reactor
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: mvn -B -ntp -DskipTests=false clean deploy
+
+      - name: Generate CycloneDX release SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: numou-security-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}.cdx.json
+          upload-artifact: true
+
+      - name: Attest Maven artifacts and SBOM
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            **/target/*.jar
+            **/target/*.pom
+            numou-security-*.cdx.json
+
+      - name: Publish GitHub Release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          mapfile -t assets < <(find . -path '*/target/*.jar' -o -path '*/target/*.pom')
+          assets+=(numou-security-${RELEASE_TAG}.cdx.json)
+          gh release create "${RELEASE_TAG}" "${assets[@]}" --verify-tag --generate-notes
