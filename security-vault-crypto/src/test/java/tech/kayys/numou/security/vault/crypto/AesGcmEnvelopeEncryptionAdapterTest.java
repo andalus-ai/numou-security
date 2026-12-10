@@ -84,11 +84,13 @@ class AesGcmEnvelopeEncryptionAdapterTest {
         ByteBuffer.wrap(badWrappedLength).putInt(18, Integer.MAX_VALUE);
         byte[] shortCiphertextLength = valid.clone();
         ByteBuffer.wrap(shortCiphertextLength).putInt(encryptedLengthOffset, 15);
+        byte[] truncatedAfterNonce = Arrays.copyOf(valid, 18);
+        byte[] truncatedAfterWrappedKey = Arrays.copyOf(valid, encryptedLengthOffset);
         byte[] truncated = Arrays.copyOf(valid, valid.length - 1);
         byte[] trailing = Arrays.copyOf(valid, valid.length + 1);
 
         for (byte[] malformed : List.of(badMagic, badNonceLength, badWrappedLength,
-                shortCiphertextLength, truncated, trailing)) {
+                shortCiphertextLength, truncatedAfterNonce, truncatedAfterWrappedKey, truncated, trailing)) {
             assertThrows(SecurityException.class, () -> adapter.decrypt(SCOPE,
                     payload.keyId(), payload.algorithm(), payload.formatVersion(), malformed));
         }
