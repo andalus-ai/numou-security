@@ -185,19 +185,20 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
                 throw new IOException("unknown envelope frame");
             int nonceLength = in.readUnsignedByte();
             if (nonceLength != NONCE_BYTES) throw new IOException("invalid nonce length");
-            byte[] nonce = in.readNBytes(nonceLength);
+            nonce = in.readNBytes(nonceLength);
             if (nonce.length != nonceLength) throw new EOFException();
             int wrappedLength = in.readInt();
             if (wrappedLength < 1 || wrappedLength > MAX_WRAPPED_KEY_BYTES)
                 throw new IOException("invalid wrapped key length");
-            byte[] wrapped = in.readNBytes(wrappedLength);
+            wrapped = in.readNBytes(wrappedLength);
             if (wrapped.length != wrappedLength) throw new EOFException();
             int encryptedLength = in.readInt();
             if (encryptedLength < 16 || encryptedLength > MAX_CIPHERTEXT_BYTES)
                 throw new IOException("invalid ciphertext length");
-            byte[] encrypted = in.readNBytes(encryptedLength);
+            encrypted = in.readNBytes(encryptedLength);
             if (encrypted.length != encryptedLength || in.read() != -1)
                 throw new IOException("truncated or trailing envelope data");
+            transferred = true;
             return new Envelope(nonce, wrapped, encrypted);
         } finally {
             // On malformed input, buffers allocated before the parse failure never
