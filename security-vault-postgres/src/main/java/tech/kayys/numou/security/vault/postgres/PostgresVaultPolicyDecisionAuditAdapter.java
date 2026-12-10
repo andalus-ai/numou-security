@@ -31,6 +31,7 @@ public final class PostgresVaultPolicyDecisionAuditAdapter implements VaultPolic
                         (event_id, tenant_id, policy_revision, subject_reference, vault_id, secret_id,
                          operation, effect, matched_rule_id, reason_code, correlation_id, evaluated_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (event_id) DO NOTHING
                     """)) {
                 statement.setObject(1, audit.eventId());
                 statement.setObject(2, decision.tenantId());
