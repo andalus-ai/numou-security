@@ -79,7 +79,7 @@ public final class PostgresVaultPolicyDecisionAuditAdapter implements VaultPolic
                   AND matched_rule_id IS NOT DISTINCT FROM ?
                   AND reason_code = ?
                   AND correlation_id IS NOT DISTINCT FROM ?
-                  AND date_trunc('microseconds', evaluated_at) = date_trunc('microseconds', ?)
+                  AND evaluated_at = ?
                 """)) {
             existing.setObject(1, audit.eventId());
             existing.setObject(2, decision.tenantId());
