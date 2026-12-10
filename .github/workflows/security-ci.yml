@@ -83,9 +83,12 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - name: Checkout current Core source
         uses: actions/checkout@v6
         with:
+          persist-credentials: false
           repository: andalus-ai/numu
           ref: main
           path: numu
@@ -174,6 +177,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
