@@ -65,6 +65,8 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
         byte[] wrappedKey = null;
         byte[] wrappingInput = null;
         byte[] encrypted = null;
+        byte[] associatedData = null;
+        byte[] envelopeFrame = null;
         try {
             random.nextBytes(dataKey);
             random.nextBytes(nonce);
@@ -80,7 +82,8 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(dataKey, "AES"),
                     new GCMParameterSpec(TAG_BITS, nonce));
-            cipher.updateAAD(aad(scope, keyId));
+            associatedData = aad(scope, keyId);
+            cipher.updateAAD(associatedData);
             encrypted = cipher.doFinal(clearBytes);
             if ((long) encrypted.length + wrappedKey.length + 37 > MAX_CIPHERTEXT_BYTES)
                 throw new IllegalArgumentException("encrypted envelope exceeds the maximum size");
@@ -93,7 +96,8 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
         } catch (GeneralSecurityException | IOException e) {
             throw new IllegalStateException("vault encryption failed", e);
         } finally {
-            wipe(dataKey, nonce, clearBytes, wrappedKey, wrappingInput, encrypted);
+            wipe(dataKey, nonce, clearBytes, wrappedKey, wrappingInput, encrypted,
+                    associatedData, envelopeFrame);
         }
     }
 
@@ -113,6 +117,7 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
         byte[] encrypted = null;
         byte[] clearBytes = null;
         byte[] unwrapInput = null;
+        byte[] associatedData = null;
         try {
             Envelope envelope = parse(ciphertext);
             nonce = envelope.nonce();
@@ -125,7 +130,8 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(dataKey, "AES"),
                     new GCMParameterSpec(TAG_BITS, nonce));
-            cipher.updateAAD(aad(scope, keyId));
+            associatedData = aad(scope, keyId);
+            cipher.updateAAD(associatedData);
             clearBytes = cipher.doFinal(encrypted);
             if (clearBytes.length > MAX_PLAINTEXT_BYTES)
                 throw new GeneralSecurityException("decrypted secret exceeds the maximum size");
@@ -133,7 +139,7 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
         } catch (GeneralSecurityException | IOException e) {
             throw new SecurityException("vault authentication or decryption failed", e);
         } finally {
-            wipe(dataKey, nonce, wrappedKey, encrypted, clearBytes, unwrapInput);
+            wipe(dataKey, nonce, wrappedKey, encrypted, clearBytes, unwrapInput, associatedData);
         }
     }
 
@@ -170,6 +176,10 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
     }
 
     private static Envelope parse(byte[] frame) throws IOException {
+        byte[] nonce = null;
+        byte[] wrapped = null;
+        byte[] encrypted = null;
+        boolean transferred = false;
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(frame))) {
             if (in.readInt() != MAGIC || in.readUnsignedByte() != FORMAT_VERSION)
                 throw new IOException("unknown envelope frame");
@@ -189,6 +199,10 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
             if (encrypted.length != encryptedLength || in.read() != -1)
                 throw new IOException("truncated or trailing envelope data");
             return new Envelope(nonce, wrapped, encrypted);
+        } finally {
+            // On malformed input, buffers allocated before the parse failure never
+            // reach decrypt's finally block, so wipe them here.
+            if (!transferred) wipe(nonce, wrapped, encrypted);
         }
     }
 
