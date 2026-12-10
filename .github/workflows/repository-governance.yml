@@ -9,6 +9,8 @@ on:
       - "SECURITY.md"
       - "CONTRIBUTING.md"
       - "tools/verify-repository-governance.py"
+      - "tools/verify-workflow-security.py"
+      - ".github/workflows/**"
       - ".github/workflows/repository-governance.yml"
   push:
     branches: [main]
@@ -34,3 +36,5 @@ jobs:
         run: git diff --check
       - name: Validate governance configuration
         run: python3 tools/verify-repository-governance.py
+      - name: Enforce workflow trust boundaries
+        run: python3 tools/verify-workflow-security.py
