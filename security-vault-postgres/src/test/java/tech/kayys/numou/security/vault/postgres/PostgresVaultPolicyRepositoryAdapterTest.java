@@ -166,6 +166,37 @@ class PostgresVaultPolicyRepositoryAdapterTest {
 
 
     @Test
+    void decisionAuditAppendIsIdempotentForIdenticalEventAndRejectsConflictingReplay() throws Exception {
+        UUID tenant = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        Instant now = Instant.parse("2026-12-09T12:00:00.123456Z");
+        VaultId vault = VaultId.generate();
+        SecretId secret = SecretId.generate();
+        var decision = new VaultPolicyDecision(tenant, VaultOperation.READ, VaultPolicyEffect.DENY,
+                0, Optional.empty(), "NO_MATCH_DEFAULT_DENY", now);
+        var original = new VaultPolicyDecisionAudit(eventId, "principal:operator",
+                vault, secret, decision, "corr-idempotent");
+
+        decisions.append(original).await().indefinitely();
+        decisions.append(original).await().indefinitely();
+
+        var conflictingReplay = new VaultPolicyDecisionAudit(eventId, "principal:other",
+                vault, secret, decision, "corr-idempotent");
+        assertThrows(RuntimeException.class,
+                () -> decisions.append(conflictingReplay).await().indefinitely());
+
+        try (Connection connection = dataSource.getConnection();
+             var statement = connection.prepareStatement(
+                     "SELECT count(*) FROM vault_policy_decision_audit WHERE event_id = ?")) {
+            statement.setObject(1, eventId);
+            try (ResultSet rs = statement.executeQuery()) {
+                assertTrue(rs.next());
+                assertEquals(1, rs.getInt(1));
+            }
+        }
+    }
+
+    @Test
     void decisionAuditMustReferenceExistingTenantRevisionAndRule() {
         UUID tenant = UUID.randomUUID();
         Instant now = Instant.now();

@@ -31,6 +31,7 @@ public final class PostgresVaultPolicyDecisionAuditAdapter implements VaultPolic
                         (event_id, tenant_id, policy_revision, subject_reference, vault_id, secret_id,
                          operation, effect, matched_rule_id, reason_code, correlation_id, evaluated_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (event_id) DO NOTHING
                     """)) {
                 statement.setObject(1, audit.eventId());
                 statement.setObject(2, decision.tenantId());
@@ -47,11 +48,57 @@ public final class PostgresVaultPolicyDecisionAuditAdapter implements VaultPolic
                 if (audit.correlationId() == null) statement.setNull(11, java.sql.Types.VARCHAR);
                 else statement.setString(11, audit.correlationId());
                 statement.setTimestamp(12, Timestamp.from(decision.evaluatedAt()));
-                if (statement.executeUpdate() != 1) throw new SQLException("decision audit insert did not affect one row");
+                if (statement.executeUpdate() == 0 && !sameEvent(connection, audit, decision)) {
+                    throw new SQLException("eventId already exists with a different decision audit payload");
+                }
                 return (Void) null;
             } catch (SQLException failure) {
                 throw new VaultPersistenceException("Unable to persist vault policy decision audit", failure);
             }
         }).runSubscriptionOn(Infrastructure.getDefaultWorkerPool());
+    }
+
+    /**
+     * Treat a replay with the same event ID and identical immutable payload as
+     * successful. Reusing an event ID for different evidence is a hard failure.
+     */
+    private static boolean sameEvent(Connection connection, VaultPolicyDecisionAudit audit,
+                                     tech.kayys.numou.security.vault.domain.VaultPolicyDecision decision)
+            throws SQLException {
+        try (PreparedStatement existing = connection.prepareStatement("""
+                SELECT 1
+                FROM vault_policy_decision_audit
+                WHERE event_id = ?
+                  AND tenant_id = ?
+                  AND policy_revision = ?
+                  AND subject_reference = ?
+                  AND vault_id = ?
+                  AND secret_id = ?
+                  AND operation = ?
+                  AND effect = ?
+                  AND matched_rule_id IS NOT DISTINCT FROM ?
+                  AND reason_code = ?
+                  AND correlation_id IS NOT DISTINCT FROM ?
+                  AND evaluated_at = ?
+                """)) {
+            existing.setObject(1, audit.eventId());
+            existing.setObject(2, decision.tenantId());
+            existing.setLong(3, decision.policyVersion());
+            existing.setString(4, audit.subjectReference());
+            existing.setObject(5, audit.vaultId().value());
+            existing.setObject(6, audit.secretId().value());
+            existing.setString(7, decision.operation().name());
+            existing.setString(8, decision.effect().name());
+            if (decision.matchedRuleId().isPresent())
+                existing.setObject(9, decision.matchedRuleId().orElseThrow());
+            else existing.setNull(9, java.sql.Types.OTHER);
+            existing.setString(10, decision.reasonCode());
+            if (audit.correlationId() == null) existing.setNull(11, java.sql.Types.VARCHAR);
+            else existing.setString(11, audit.correlationId());
+            existing.setTimestamp(12, Timestamp.from(decision.evaluatedAt()));
+            try (var result = existing.executeQuery()) {
+                return result.next();
+            }
+        }
     }
 }
