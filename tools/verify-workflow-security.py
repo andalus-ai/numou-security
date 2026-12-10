@@ -63,7 +63,32 @@ def main() -> None:
     if top_level_permissions and re.search(r"\b(?:write-all|[a-z-]+:\s*write)\b", top_level_permissions.group(1)):
         fail("supply-chain workflow must scope write permissions to individual jobs")
 
-    print(f"Validated {len(workflow_files)} workflows: no privileged PR trigger, checkout credentials disabled, release tag-gated, and write permissions scoped.")
+    # Third-party actions must resolve to immutable commits. Keep the release tag
+    # in a comment so Dependabot can continue updating SHA-pinned references.
+    action_ref = re.compile(r"^\\s*uses:\\s*([^\\s#]+)(?:\\s+#\\s*(v[0-9][^\\s]*))?\\s*$")
+    sha_ref = re.compile(r"^.+@([0-9a-f]{40})$")
+    checked_actions = 0
+    for path in workflow_files:
+        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            match = action_ref.match(line)
+            if not match:
+                continue
+            target, version = match.groups()
+            if target.startswith("./"):
+                continue
+            if target.startswith("docker://"):
+                if "@sha256:" not in target:
+                    fail(f"{path.relative_to(ROOT)}:{line_number}: container actions must use an immutable sha256 digest")
+                continue
+            if not sha_ref.match(target):
+                fail(f"{path.relative_to(ROOT)}:{line_number}: external action must be pinned to a full 40-character commit SHA: {target}")
+            if not version:
+                fail(f"{path.relative_to(ROOT)}:{line_number}: SHA-pinned action must retain a version comment for Dependabot")
+            checked_actions += 1
+    if checked_actions == 0:
+        fail("no SHA-pinned external actions were validated")
+
+    print(f"Validated {len(workflow_files)} workflows and {checked_actions} immutable action references: no privileged PR trigger, checkout credentials disabled, release tag-gated, and write permissions scoped.")
 
 
 if __name__ == "__main__":
