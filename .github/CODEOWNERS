@@ -1,0 +1,8 @@
+# Repository-wide review ownership.
+* @andalus-ai
+.github/workflows/ @andalus-ai
+.github/dependabot.yml @andalus-ai
+tools/ @andalus-ai
+pom.xml @andalus-ai
+bom/ @andalus-ai
+SECURITY.md @andalus-ai
