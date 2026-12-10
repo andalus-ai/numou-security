@@ -15,7 +15,6 @@ on:
 
 permissions:
   contents: read
-  packages: read
 
 concurrency:
   group: security-ci-${{ github.ref }}
@@ -26,7 +25,9 @@ jobs:
     name: Security reactor and BOM structure
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.2.2
+        with:
+          persist-credentials: false
       - name: Validate Maven reactor, parents and capability BOM
         run: |
           python3 - <<'PY'
@@ -166,6 +167,9 @@ jobs:
 
   maven-verify:
     name: Maven verify against Core packages
+    permissions:
+      contents: read
+      packages: read
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_remote_packages }}
     runs-on: ubuntu-24.04
     steps:
