@@ -140,8 +140,12 @@ class PostgresVaultPolicyRepositoryAdapterTest {
         Instant now = Instant.now();
         VaultId vault = VaultId.generate();
         SecretId secret = SecretId.generate();
+        UUID allowRuleId = UUID.randomUUID();
+        policies.publish(tenant, 0, List.of(ruleWithId(tenant, 1, allowRuleId, now)),
+                "security-admin", "independent-approver", now, VaultPolicyChangeType.PUBLISH, null)
+                .await().indefinitely();
         var allow = new VaultPolicyDecision(tenant, VaultOperation.READ, VaultPolicyEffect.ALLOW,
-                1, Optional.of(UUID.randomUUID()), "MATCHED_ALLOW", now);
+                1, Optional.of(allowRuleId), "MATCHED_ALLOW", now);
         var deny = new VaultPolicyDecision(tenant, VaultOperation.READ, VaultPolicyEffect.DENY,
                 0, Optional.empty(), "NO_MATCH_DEFAULT_DENY", now);
         decisions.append(new VaultPolicyDecisionAudit(UUID.randomUUID(), "principal:operator",
