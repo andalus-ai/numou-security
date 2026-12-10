@@ -57,6 +57,76 @@ class PostgresSecretRepositoryAdapterTest {
                     if (!command.isBlank()) statement.execute(command);
                 }
             }
+            try (InputStream migration = getClass().getResourceAsStream(
+                    "/db/migration/V4__immutable_secret_history.sql")) {
+                assertNotNull(migration);
+                statement.execute(new String(migration.readAllBytes(), StandardCharsets.UTF_8));
+            }
+        }
+    }
+
+    @Test
+    void secretVersionsAndRevocationCannotBeMutatedOrDeleted() throws Exception {
+        UUID tenant = UUID.randomUUID();
+        VaultId vault = VaultId.generate();
+        SecretId secret = SecretId.generate();
+        repository.appendVersion(tenant, vault, secret, 0, 1,
+                "AES-256-GCM-ENVELOPE", 1, "kms/key/v1", new byte[]{1, 2, 3}, null,
+                new VaultAuditEntry("operator", "VAULT_SECRET_CREATED", "version=1", Instant.now()))
+                .await().indefinitely();
+
+        try (Connection connection = dataSource.getConnection();
+             var update = connection.prepareStatement("""
+                     UPDATE vault_secret_version SET ciphertext = ? 
+                     WHERE tenant_id = ? AND vault_id = ? AND secret_id = ? AND secret_version = 1
+                     """)) {
+            update.setBytes(1, new byte[]{9, 9, 9});
+            update.setObject(2, tenant);
+            update.setObject(3, vault.value());
+            update.setObject(4, secret.value());
+            assertThrows(java.sql.SQLException.class, update::executeUpdate);
+        }
+        try (Connection connection = dataSource.getConnection();
+             var delete = connection.prepareStatement("""
+                     DELETE FROM vault_secret_version
+                     WHERE tenant_id = ? AND vault_id = ? AND secret_id = ? AND secret_version = 1
+                     """)) {
+            delete.setObject(1, tenant);
+            delete.setObject(2, vault.value());
+            delete.setObject(3, secret.value());
+            assertThrows(java.sql.SQLException.class, delete::executeUpdate);
+        }
+
+        try (Connection connection = dataSource.getConnection();
+             var insert = connection.prepareStatement("""
+                     INSERT INTO vault_secret_lifecycle (tenant_id, vault_id, secret_id, status, updated_at)
+                     VALUES (?, ?, ?, 'REVOKED', ?)
+                     """)) {
+            insert.setObject(1, tenant);
+            insert.setObject(2, vault.value());
+            insert.setObject(3, secret.value());
+            insert.setTimestamp(4, java.sql.Timestamp.from(Instant.now()));
+            assertEquals(1, insert.executeUpdate());
+        }
+        try (Connection connection = dataSource.getConnection();
+             var update = connection.prepareStatement("""
+                     UPDATE vault_secret_lifecycle SET updated_at = CURRENT_TIMESTAMP
+                     WHERE tenant_id = ? AND vault_id = ? AND secret_id = ?
+                     """)) {
+            update.setObject(1, tenant);
+            update.setObject(2, vault.value());
+            update.setObject(3, secret.value());
+            assertThrows(java.sql.SQLException.class, update::executeUpdate);
+        }
+        try (Connection connection = dataSource.getConnection();
+             var delete = connection.prepareStatement("""
+                     DELETE FROM vault_secret_lifecycle
+                     WHERE tenant_id = ? AND vault_id = ? AND secret_id = ?
+                     """)) {
+            delete.setObject(1, tenant);
+            delete.setObject(2, vault.value());
+            delete.setObject(3, secret.value());
+            assertThrows(java.sql.SQLException.class, delete::executeUpdate);
         }
     }
 
