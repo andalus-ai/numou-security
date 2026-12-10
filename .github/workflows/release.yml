@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout tagged source
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.2.2
+        uses: actions/checkout@v6
         with:
           ref: ${{ github.ref }}
           persist-credentials: false
@@ -34,7 +34,7 @@ jobs:
         run: python3 tools/verify-release-version.py
 
       - name: Set up Java and GitHub Packages credentials
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -50,15 +50,15 @@ jobs:
         run: mvn -B -ntp -DskipTests=false clean deploy
 
       - name: Generate CycloneDX release SBOM
-        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
+        uses: anchore/sbom-action@v0.24.3
         with:
           path: .
           format: cyclonedx-json
-          output-file: numou-security-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}.cdx.json
+          output-file: numou-security-${{ github.ref_name }}.cdx.json
           upload-artifact: true
 
       - name: Attest Maven artifacts and SBOM
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             **/target/*.jar
