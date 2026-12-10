@@ -65,7 +65,7 @@ def main() -> None:
 
     # Third-party actions must resolve to immutable commits. Keep the release tag
     # in a comment so Dependabot can continue updating SHA-pinned references.
-    action_ref = re.compile(r"^\\s*uses:\\s*([^\\s#]+)(?:\\s+#\\s*(v[0-9][^\\s]*))?\\s*$")
+    action_ref = re.compile(r"^\s*(?:-\s*)?uses:\s*([^\s#]+)(?:\s+#\s*(v[0-9][^\s]*))?\s*$")
     sha_ref = re.compile(r"^.+@([0-9a-f]{40})$")
     checked_actions = 0
     for path in workflow_files:
