@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout tagged source
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.ref }}
           persist-credentials: false
@@ -34,7 +34,7 @@ jobs:
         run: python3 tools/verify-release-version.py
 
       - name: Set up Java and GitHub Packages credentials
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: "21"
@@ -50,7 +50,7 @@ jobs:
         run: mvn -B -ntp -DskipTests=false clean deploy
 
       - name: Generate CycloneDX release SBOM
-        uses: anchore/sbom-action@v0.24.3
+        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
         with:
           path: .
           format: cyclonedx-json
@@ -58,7 +58,7 @@ jobs:
           upload-artifact: true
 
       - name: Attest Maven artifacts and SBOM
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
           subject-path: |
             **/target/*.jar
