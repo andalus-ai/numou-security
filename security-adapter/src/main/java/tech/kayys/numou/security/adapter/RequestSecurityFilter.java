@@ -22,8 +22,6 @@ import tech.kayys.numou.security.domain.authorization.Principal;
 import tech.kayys.numou.security.domain.identifier.PrincipalId;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Collection;
-import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
@@ -70,8 +68,17 @@ public class RequestSecurityFilter implements ContainerRequestFilter {
             ctx.abortWith(ProblemResponses.of(new Problem(401, "unauthenticated", "Unauthenticated", "Authentication is required.", null)));
             return;
         }
-        final Principal principal = principal();
-        final UUID claimedTenant = uuidClaim(config.security().tenantClaim());
+        final Principal principal;
+        final UUID claimedTenant;
+        try {
+            principal = principal();
+            claimedTenant = uuidClaim(config.security().tenantClaim());
+        } catch (IllegalArgumentException invalidClaims) {
+            LOG.warnf("JWT identity claims rejected correlationId=%s", CorrelationContext.getCorrelationId());
+            ctx.abortWith(ProblemResponses.of(new Problem(401, "unauthenticated", "Unauthenticated",
+                    "A valid authenticated identity is required.", null)));
+            return;
+        }
         final var resolution = TenantGuard.resolve(principal, claimedTenant, ctx.getHeaderString(TENANT_HEADER));
 
         if (resolution instanceof TenantResolution.Rejected rejected) {
@@ -92,20 +99,17 @@ public class RequestSecurityFilter implements ContainerRequestFilter {
     }
 
     private Principal principal() {
-        final String subject = token.getSubject();
-        final UUID id = uuidClaim(config.security().userIdClaim()) != null
-                ? uuidClaim(config.security().userIdClaim())
-                : UUID.nameUUIDFromBytes(("sub:" + subject).getBytes(StandardCharsets.UTF_8)); // stable id for non-UUID subjects
-        final Set<UUID> tenants = new HashSet<>();
-        final Object memberships = token.getClaim(config.security().tenantsClaim());
-        if (memberships instanceof Collection<?> c) {
-            c.forEach(o -> parse(String.valueOf(o), tenants));
-        }
-        final UUID active = uuidClaim(config.security().tenantClaim());
-        if (active != null) {
-            tenants.add(active);
-        }
-        final String handle = token.getClaim("preferred_username") != null ? token.getClaim("preferred_username").toString() : subject;
+        final String subject = JwtClaimValues.requiredSubject(token.getSubject());
+        final UUID claimedId = uuidClaim(config.security().userIdClaim());
+        final UUID id = claimedId != null
+                ? claimedId
+                : UUID.nameUUIDFromBytes(("sub:" + subject).getBytes(StandardCharsets.UTF_8));
+        final Set<UUID> tenants = JwtClaimValues.tenantMemberships(
+                token.getClaim(config.security().tenantsClaim()), config.security().tenantsClaim());
+        final Object preferredUsername = token.getClaim("preferred_username");
+        final String handle = preferredUsername == null || preferredUsername.toString().isBlank()
+                ? subject
+                : preferredUsername.toString();
         final Set<tech.kayys.numou.foundation.domain.tenant.TenantId> tenantIds = tenants.stream()
                 .map(tech.kayys.numou.foundation.domain.tenant.TenantId::of)
                 .collect(java.util.stream.Collectors.toSet());
@@ -113,23 +117,7 @@ public class RequestSecurityFilter implements ContainerRequestFilter {
     }
 
     private UUID uuidClaim(String name) {
-        final Object v = token.getClaim(name);
-        if (v == null) {
-            return null;
-        }
-        try {
-            return UUID.fromString(v.toString());
-        } catch (IllegalArgumentException e) {
-            return null; // malformed claim == absent claim (then TenantGuard decides)
-        }
-    }
-
-    private static void parse(String s, Set<UUID> into) {
-        try {
-            into.add(UUID.fromString(s));
-        } catch (IllegalArgumentException ignored) {
-            // skip malformed membership entries
-        }
+        return JwtClaimValues.optionalUuid(token.getClaim(name), name);
     }
 
     private String clientIp() {
