@@ -22,8 +22,6 @@ import tech.kayys.numou.security.domain.authorization.Principal;
 import tech.kayys.numou.security.domain.identifier.PrincipalId;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Collection;
-import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
