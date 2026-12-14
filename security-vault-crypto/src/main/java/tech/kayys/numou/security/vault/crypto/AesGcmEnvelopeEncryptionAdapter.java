@@ -87,12 +87,11 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
             encrypted = cipher.doFinal(clearBytes);
             if ((long) encrypted.length + wrappedKey.length + 37 > MAX_CIPHERTEXT_BYTES)
                 throw new IllegalArgumentException("encrypted envelope exceeds the maximum size");
-            byte[] frame = frame(nonce, wrappedKey, encrypted);
-            if (frame.length > MAX_CIPHERTEXT_BYTES) {
-                wipe(frame);
+            envelopeFrame = frame(nonce, wrappedKey, encrypted);
+            if (envelopeFrame.length > MAX_CIPHERTEXT_BYTES) {
                 throw new IllegalArgumentException("encrypted envelope exceeds the maximum size");
             }
-            return new EncryptedPayload(ALGORITHM, FORMAT_VERSION, keyId, frame);
+            return new EncryptedPayload(ALGORITHM, FORMAT_VERSION, keyId, envelopeFrame);
         } catch (GeneralSecurityException | IOException e) {
             throw new IllegalStateException("vault encryption failed", e);
         } finally {
@@ -108,9 +107,12 @@ public final class AesGcmEnvelopeEncryptionAdapter implements SecretEncryptionPo
         if (!ALGORITHM.equals(algorithm) || formatVersion != FORMAT_VERSION)
             throw new IllegalArgumentException("unsupported vault encryption format");
         requireKeyId(keyId);
-        if (ciphertext == null || ciphertext.length < 4 + 1 + NONCE_BYTES + 4 + 1 + 4 + 1
-                || ciphertext.length > MAX_CIPHERTEXT_BYTES)
-            throw new IllegalArgumentException("invalid encrypted envelope");
+        if (ciphertext == null)
+            throw new IllegalArgumentException("ciphertext is required");
+        if (ciphertext.length > MAX_CIPHERTEXT_BYTES)
+            throw new IllegalArgumentException("encrypted envelope exceeds the maximum size");
+        if (ciphertext.length < 4 + 1 + NONCE_BYTES + 4 + 1 + 4 + 1)
+            throw new SecurityException("invalid encrypted envelope");
         byte[] dataKey = null;
         byte[] nonce = null;
         byte[] wrappedKey = null;
