@@ -22,6 +22,14 @@ public interface SecretRepositoryPort {
                                       String algorithm, int formatVersion, String keyId,
                                       byte[] ciphertext, java.time.Instant expiresAt, VaultAuditEntry auditEntry);
 
+    /**
+     * Atomically records a successful reveal only while the logical secret remains active.
+     * Implementations serialize this check with revocation and append the audit fact in
+     * the same transaction. If revocation wins the serialization race, the call fails.
+     */
+    Uni<Void> appendRevealAuditEvent(UUID tenantId, VaultId vaultId, SecretId secretId,
+                                     int version, VaultAuditEntry auditEntry);
+
     /** Appends a metadata-only audit fact for an existing immutable version. */
     Uni<Void> appendAuditEvent(UUID tenantId, VaultId vaultId, SecretId secretId,
                                int version, VaultAuditEntry auditEntry);

@@ -192,6 +192,41 @@ class PostgresSecretRepositoryAdapterTest {
 
 
     @Test
+    void revealAuditIsRejectedAfterRevocationAndDoesNotAppendAnEvent() throws Exception {
+        UUID tenant = UUID.randomUUID();
+        VaultId vault = VaultId.generate();
+        SecretId secret = SecretId.generate();
+        repository.appendVersion(tenant, vault, secret, 0, 1, "AES-256-GCM-ENVELOPE", 1,
+                "kms/key/v1", new byte[]{1, 2}, null,
+                new VaultAuditEntry("operator", "VAULT_SECRET_CREATED", "version=1", Instant.now()))
+                .await().indefinitely();
+
+        PostgresSecretLifecycleAdapter lifecycle = new PostgresSecretLifecycleAdapter(dataSource);
+        lifecycle.revoke(tenant, vault, secret,
+                new VaultAuditEntry("operator", "VAULT_SECRET_REVOKED", "revoked=true", Instant.now()))
+                .await().indefinitely();
+
+        assertThrows(tech.kayys.numou.security.vault.domain.SecretRevokedException.class,
+                () -> repository.appendRevealAuditEvent(tenant, vault, secret, 1,
+                        new VaultAuditEntry("operator", "VAULT_SECRET_REVEALED", "version=1", Instant.now()))
+                        .await().indefinitely());
+        try (Connection connection = dataSource.getConnection();
+             var statement = connection.prepareStatement("""
+                     SELECT count(*) FROM vault_audit_outbox
+                     WHERE tenant_id = ? AND vault_id = ? AND secret_id = ?
+                       AND event_type = 'VAULT_SECRET_REVEALED'
+                     """)) {
+            statement.setObject(1, tenant);
+            statement.setObject(2, vault.value());
+            statement.setObject(3, secret.value());
+            try (ResultSet result = statement.executeQuery()) {
+                assertTrue(result.next());
+                assertEquals(0, result.getInt(1), "revoked secrets must not produce reveal audit facts");
+            }
+        }
+    }
+
+    @Test
     void repeatedRevealAuditsAreStoredAndOutboxClaimsAreLeased() throws Exception {
         UUID tenant = UUID.randomUUID();
         VaultId vault = VaultId.generate();
