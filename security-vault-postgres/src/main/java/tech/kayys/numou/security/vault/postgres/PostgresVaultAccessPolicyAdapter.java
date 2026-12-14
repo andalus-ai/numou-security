@@ -49,7 +49,7 @@ public final class PostgresVaultAccessPolicyAdapter implements VaultAccessPolicy
                     .map(PostgresVaultAccessPolicyAdapter::workloadAuditReference)
                     .orElseGet(() -> "principal:" + resolvedPrincipal);
             var auditRecord = new VaultPolicyDecisionAudit(UUID.randomUUID(), subjectReference,
-                    request.vaultId(), request.secretId(), decision, null);
+                    request.vaultId(), request.secretId(), decision, request.correlationId());
             return audit.append(auditRecord).flatMap(ignored -> {
                 if (decision.effect() == VaultPolicyEffect.ALLOW) return Uni.createFrom().voidItem();
                 return Uni.createFrom().failure(new VaultPolicyAccessDeniedException());
