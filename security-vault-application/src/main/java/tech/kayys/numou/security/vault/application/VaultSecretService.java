@@ -125,7 +125,8 @@ public final class VaultSecretService {
                     if (identity.isPresent() && !identity.get().isValidFor(context.tenantId(), clock.instant()))
                         return Uni.createFrom().failure(new VaultAccessDeniedException());
                     return accessPolicy.authorize(new VaultAccessRequest(context.tenantId(),
-                            context.principal(), context.roles(), vaultId, secretId, operation, identity));
+                            context.principal(), context.roles(), vaultId, secretId, operation, identity,
+                            context.correlationId()));
                 });
     }
 
