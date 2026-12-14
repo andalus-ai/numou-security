@@ -99,7 +99,7 @@ public final class VaultSecretService {
                     char[] plaintext = encryption.decrypt(
                             new SecretEncryptionPort.EncryptionScope(context.tenantId(), vaultId, secretId, version),
                             record.keyId(), record.encryptionAlgorithm(), record.formatVersion(), record.ciphertext());
-                    return secrets.appendAuditEvent(context.tenantId(), vaultId, secretId, version,
+                    return secrets.appendRevealAuditEvent(context.tenantId(), vaultId, secretId, version,
                                     new VaultAuditEntry(context.actor(), "VAULT_SECRET_REVEALED",
                                             "version=" + version, clock.instant()))
                             .replaceWith(plaintext)
