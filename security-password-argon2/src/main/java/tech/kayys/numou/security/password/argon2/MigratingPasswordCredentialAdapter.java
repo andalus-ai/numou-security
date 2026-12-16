@@ -37,6 +37,7 @@ public final class MigratingPasswordCredentialAdapter implements PasswordCredent
 
     @Override
     public boolean verify(char[] candidate, PasswordHash existingHash) {
+        Objects.requireNonNull(candidate, "candidate password cannot be null");
         Objects.requireNonNull(existingHash, "existing password hash cannot be null");
         String encoded = existingHash.encoded();
         if (encoded.startsWith(ARGON2ID_PREFIX)) {
