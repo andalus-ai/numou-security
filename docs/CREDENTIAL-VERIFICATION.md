@@ -35,6 +35,7 @@ Do not bulk-rehash without the user's password. Do not force resets as a migrati
 - If concurrent credential changes occur, use compare-and-set/version fencing so a stale login cannot overwrite a newer password change.
 - Malformed or unsupported hashes fail verification.
 - Argon2 parameters embedded in persisted hashes are untrusted. Apply strict bounds to memory, iterations, parallelism, salt length, digest length and encoded size before running the KDF.
+- Run Argon2 derivations on a bounded worker pool, never a reactive event loop. Bound concurrent derivations and rate-limit authentication attempts before invoking the KDF; parameter caps alone do not prevent concurrent resource exhaustion.
 - Use constant-time digest comparison.
 - Never log raw passwords, encoded hashes, access tokens or session secrets.
 - Infrastructure failures must not be translated into successful authentication or silently hidden as a password mismatch.
