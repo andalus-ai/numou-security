@@ -23,6 +23,7 @@
 - Do not bulk-rehash without the user's password or force resets as a migration shortcut.
 - Rehash only after successful verification and persist the replacement atomically at the authoritative credential store.
 - Keep encoded KDF parameters bounded before verification; never trust cost parameters read from persisted hashes.
+- Run memory-hard KDF work on a bounded worker pool, never a reactive event loop; cap concurrent derivations and apply rate limiting before password verification.
 - Use constant-time digest comparison and per-hash cryptographically random salts.
 - Callers own mutable password arrays and should clear them in a finally block. Use provider APIs that accept char[] where possible and document intermediate copies.
 - Keep password adapters isolated from Quarkus and persistence. Do not put credential storage in the crypto adapter.
