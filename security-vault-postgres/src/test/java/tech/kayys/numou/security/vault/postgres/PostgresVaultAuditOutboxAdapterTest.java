@@ -107,6 +107,27 @@ class PostgresVaultAuditOutboxAdapterTest {
         }
     }
 
+    @Test
+    void expiredLeaseOwnerCannotAcknowledgeOrReschedule() throws Exception {
+        UUID eventId = insertEvent();
+        try (Connection connection = dataSource.getConnection();
+             var update = connection.prepareStatement("""
+                     UPDATE vault_audit_outbox
+                     SET lease_owner = 'expired-worker',
+                         lease_until = CURRENT_TIMESTAMP - INTERVAL '1 second'
+                     WHERE event_id = ?
+                     """)) {
+            update.setObject(1, eventId);
+            assertEquals(1, update.executeUpdate());
+        }
+
+        assertThrows(IllegalStateException.class, () -> outbox.markPublished(
+                eventId, "expired-worker", Instant.now()).await().indefinitely());
+        assertThrows(IllegalStateException.class, () -> outbox.reschedule(
+                eventId, "expired-worker", Instant.now().plusSeconds(5),
+                "PublishFailure", false).await().indefinitely());
+    }
+
     private UUID insertEvent() throws Exception {
         UUID tenant = UUID.randomUUID();
         UUID vault = VaultId.generate().value();
