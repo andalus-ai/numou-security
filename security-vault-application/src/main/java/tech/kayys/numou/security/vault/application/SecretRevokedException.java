@@ -1,5 +1,9 @@
 package tech.kayys.numou.security.vault.application;
 
-public final class SecretRevokedException extends RuntimeException {
-    public SecretRevokedException() { super("Secret is revoked"); }
+/** Backwards-compatible application-layer alias for the domain revocation failure. */
+public final class SecretRevokedException
+        extends tech.kayys.numou.security.vault.domain.SecretRevokedException {
+    public SecretRevokedException() {
+        super();
+    }
 }
