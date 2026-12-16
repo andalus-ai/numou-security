@@ -96,7 +96,7 @@ The `social-graph-adapter/` source is likewise retained as a migration artifact 
 - The policy is configurable and must be benchmarked on production-class hardware. The initial baseline is aligned with the OWASP Password Storage Cheat Sheet; it is not a universal latency or capacity guarantee.
 - `MigratingPasswordCredentialAdapter` writes Argon2id and verifies both Argon2id and the existing Identity jBCrypt `$2a$` format. A verified BCrypt hash is marked for upgrade.
 - The adapter does not persist credentials or perform the upgrade itself. The application must replace the hash atomically at the authoritative credential persistence boundary after successful verification.
-- Encoded Argon2 parameters are treated as untrusted input and bounded before derivation. This prevents an attacker-controlled stored hash from requesting unbounded memory or CPU.
+- Encoded Argon2 parameters are treated as untrusted input and bounded before derivation. This prevents an attacker-controlled stored hash from requesting unbounded memory or CPU. Host applications must also rate-limit authentication attempts and cap concurrent KDF work on a bounded worker pool, never on a reactive event loop.
 - Bouncy Castle `bcprov-jdk18on` is pinned to 1.87 for the Argon2 implementation. Keep it current through dependency/security review.
 - The jBCrypt compatibility adapter remains isolated and is not used for new hashes by the migrating adapter.
 
