@@ -5,7 +5,7 @@ Security is a reusable capability repository in the Numou platform.
 ## Scope
 
 - Contextual authorization contracts and policy evaluation
-- Authentication and request-security adapters
+- Authentication, credential verification and request-security adapters
 - Append-only security audit contracts and adapters
 - Vault domain, SPI, application and persistence/cryptographic adapters
 - No Social Graph implementation is published by this repository; cross-capability authorization wiring belongs in a host composition layer
@@ -13,8 +13,8 @@ Security is a reusable capability repository in the Numou platform.
 ## Ownership boundaries
 
 - Core (andalus-ai/numu) owns Foundation, tenant lifecycle/context, runtime and shared platform contracts.
-- Identity (numou-identity) owns users, principals, credentials and organization identity.
-- Security (this repository) owns authentication/authorization policy services, security audit and the active Vault capability.
+- Identity (numou-identity) owns canonical identity subjects, profiles and organization identity.
+- Security (this repository) owns credentials and credential lifecycle policy, authentication/authorization enforcement, security audit and the active Vault capability.
 - Tenant membership is not an application role. Authorization must evaluate the authenticated subject, verified tenant context, resource, action and relevant policy context.
 - This repository consumes Core and Identity contracts; Core must never depend on this repository.
 
@@ -64,33 +64,36 @@ mvn -B -ntp verify
 
 A clean independent build requires the neutral parent, shared platform BOM and all consumed Core artifacts to be published and accessible. CI verifies the active reactor against a clean local Maven repository populated from the current Core source.
 
-## Ownership
+## Capability ownership
 
 - Authentication: credential verification, password hashing and upgrade, MFA, sessions and federation security.
 - Authorization: contextual RBAC/ABAC, permission and policy evaluation, resource/action decisions and enforcement contracts.
 - Security audit: authentication, credential lifecycle and policy-decision security records.
 - Vault: secret lifecycle, encrypted secret storage, cryptographic envelope operations and PostgreSQL persistence.
-- Security adapters: Quarkus request/security filters. Social Graph authorization composition is not part of the Security capability release.
+- Security adapters: Quarkus request/security filters and replaceable credential-verification implementations. The BCrypt module is a compatibility adapter, not a declaration of the final password-hashing policy.
+- Social Graph authorization composition is not part of the Security capability release.
 
-Identity owns canonical principals and profile records. Core (`numu`) owns tenant lifecycle and tenant context. Tenant membership is not an implicit role grant. Business audit facts remain owned by their business capabilities.
+Identity owns canonical subjects and profile records. Security owns credential policy and verification; the credential persistence boundary must be explicitly composed and migrated without duplicating identity subjects. Core (numu) owns tenant lifecycle and tenant context. Tenant membership is not an implicit role grant. Business audit facts remain owned by their business capabilities.
 
 ## Build prerequisites
 
 - Java 21.
-- Published `tech.kayys.numou:numou-parent:0.1.0-SNAPSHOT` and Core platform BOM `tech.kayys.numou:numou-bom:0.1.0-SNAPSHOT`.
+- Published tech.kayys.numou:numou-parent:0.1.0-SNAPSHOT and Core platform BOM tech.kayys.numou:numou-bom:0.1.0-SNAPSHOT.
 - Core Foundation and other platform contracts referenced by the active Security/Vault reactor.
-- GitHub Packages read access to `andalus-ai/numu` and write access to this repository's package endpoint.
+- GitHub Packages read access to andalus-ai/numu and write access to this repository's package endpoint.
 
-Configure credentials using environment-backed Maven settings; never commit tokens.
-
-A clean independent build is not accepted until the parent, Core BOM and all required Core artifacts resolve from GitHub Packages in a clean environment.
+Configure credentials using environment-backed Maven settings; never commit tokens. A clean independent build is not accepted until the parent, Core BOM and all required Core artifacts resolve from GitHub Packages in a clean environment.
 
 ## Scope notes
 
-The active Maven reactor and Security BOM contain only the supported Security and Vault capability modules. Two older secret-management source trees, `vault-secret/` and `vault-secret-cloud/`, remain in the repository as migration references but are deliberately excluded from both the release reactor and BOM. They currently use obsolete package/API contracts (including runtime secret-resolution and authorization types that are not supplied by this repository's active dependency graph), so they must not be compiled or published as supported artifacts. Reintroduce their functionality only through the active Vault contracts, with explicit dependency ownership, tenant isolation, tests and a clean-room consumer build. Do not delete these source trees as part of this boundary correction.
+The active Maven reactor and Security BOM contain only the supported Security and Vault capability modules. Two older secret-management source trees, vault-secret/ and vault-secret-cloud/, remain in the repository as migration references but are deliberately excluded from both the release reactor and BOM. They currently use obsolete package/API contracts, so they must not be compiled or published as supported artifacts. Reintroduce their functionality only through the active Vault contracts, with explicit dependency ownership, tenant isolation, tests and a clean-room consumer build. Do not delete these source trees as part of this boundary correction.
 
-The `social-graph-adapter/` source is likewise retained as a migration artifact but excluded from the active reactor and Security BOM. Re-enable it only after a separately owned Social Graph capability publishes versioned domain/application contracts; Security must not absorb Social Graph ownership.
+The social-graph-adapter/ source is likewise retained as a migration artifact but excluded from the active reactor and Security BOM. Re-enable it only after a separately owned Social Graph capability publishes versioned domain/application contracts; Security must not absorb Social Graph ownership.
+
+## Password compatibility adapter
+
+numou-security-password-bcrypt preserves the existing Identity org.mindrot:jbcrypt BCrypt format ($2a$) and supports rehash decisions based on a configured minimum work factor. It does not move credential persistence, switch the Identity login path, bulk-rehash records or select the final password-hashing algorithm. Configure the work factor explicitly and calibrate it on production-class hardware before deployment. The jBCrypt API requires a transient immutable String; callers should still clear their mutable input arrays in a finally block, but must not assume this erases every in-memory copy.
 
 ## Source provenance
 
-Extracted from andalus-ai/numu/security/ at source commit `9bd74574796486a3b86312b28f589e30de347885`. The source monorepo remains authoritative until clean builds, consumer migration and release acceptance pass.
+Extracted from andalus-ai/numu/security/ at source commit 9bd74574796486a3b86312b28f589e30de347885. The source monorepo remains the compatibility reference until clean builds, consumer migration and release acceptance pass.
