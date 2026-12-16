@@ -11,6 +11,8 @@ EXPECTED = {
     "security-spi": "numou-security-spi",
     "security-application": "numou-security-application",
     "security-adapter": "numou-security-adapter",
+    "security-password-bcrypt": "numou-security-password-bcrypt",
+    "security-password-argon2": "numou-security-password-argon2",
     "security-audit-postgres": "numou-security-audit-postgres",
     "security-vault-domain": "numou-security-vault-domain",
     "security-vault-spi": "numou-security-vault-spi",
@@ -103,7 +105,6 @@ try:
     if target != "https://maven.pkg.github.com/andalus-ai/numou-security":
         fail("Security BOM must publish to the numou-security GitHub Packages repository")
 
-
     # Enforce inward-only dependencies between the capability's own modules.
     # External libraries remain module-specific; these rules prevent accidental
     # domain/application coupling to persistence and runtime adapters.
@@ -119,6 +120,8 @@ try:
             "numou-cache-adapter", "numou-observability-api",
             "numou-observability-application",
         },
+        "security-password-bcrypt": {"numou-security-spi"},
+        "security-password-argon2": {"numou-security-spi", "numou-security-password-bcrypt"},
         "security-audit-postgres": {"numou-security-spi"},
         "security-vault-domain": set(),
         "security-vault-spi": {"numou-security-vault-domain", "numou-security-domain"},
