@@ -71,6 +71,7 @@ A clean independent build requires the neutral parent, shared platform BOM and a
 - Security audit: authentication, credential lifecycle and policy-decision security records.
 - Vault: secret lifecycle, encrypted secret storage, cryptographic envelope operations and PostgreSQL persistence.
 - Password hashing: Argon2id for new hashes; BCrypt remains available only as a legacy verification bridge during migration.
+- Credential persistence: Security owns password credential records in `security_password_credentials`; Identity retains only canonical subject/user records. The credential adapter uses the active Hibernate Reactive session so host unit-of-work transactions include user and credential writes.
 - Social Graph authorization composition is not part of the Security capability release.
 
 Identity owns canonical users, principals and profile records. Security owns credential policy and verification; credential record persistence must be migrated behind an explicitly owned Security persistence boundary without duplicating identity subjects. Core (`numu`) owns tenant lifecycle and tenant context. Tenant membership is not an implicit role grant. Business audit facts remain owned by their business capabilities.
@@ -99,6 +100,14 @@ The `social-graph-adapter/` source is likewise retained as a migration artifact 
 - Encoded Argon2 parameters are treated as untrusted input and bounded before derivation. This prevents an attacker-controlled stored hash from requesting unbounded memory or CPU. Host applications must also rate-limit authentication attempts and cap concurrent KDF work on a bounded worker pool, never on a reactive event loop.
 - Bouncy Castle `bcprov-jdk18on` is pinned to 1.87 for the Argon2 implementation. Keep it current through dependency/security review.
 - The jBCrypt compatibility adapter remains isolated and is not used for new hashes by the migrating adapter.
+
+## Password credential persistence
+
+The Security capability exposes `PasswordCredentialStorePort` and the `numou-security-credential-postgres` adapter. The adapter persists one password credential per opaque subject UUID and uses optimistic compare-and-set for hash upgrades. It uses the caller's active Hibernate Reactive session; it does not start an independent transaction.
+
+The schema migration is at `db/migration/security-credentials/V202__security_password_credentials.sql`. Configure Flyway to include the adapter's `db/migration/security-credentials` location. The schema migration is identity-neutral; host capabilities own any legacy-data backfill and removal of old columns. The Identity cutover must run its backfill after V202 and remove `identity_users.password_hash` only after validation.
+
+Credential creation and Identity user creation must execute inside the same host UnitOfWork/session transaction. A rehash must call `replaceHashIfVersion` after successful verification; false means a concurrent credential change won and the stale replacement must be discarded.
 
 ## Source provenance
 
