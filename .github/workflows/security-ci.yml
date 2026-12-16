@@ -48,7 +48,7 @@ jobs:
           expected = {
               "security-domain", "security-spi", "security-application",
               "security-adapter", "security-password-bcrypt",
-              "security-password-argon2", "security-audit-postgres",
+              "security-password-argon2", "security-credential-postgres", "security-audit-postgres",
               "security-vault-domain", "security-vault-spi",
               "security-vault-application", "security-vault-postgres",
               "security-vault-crypto",
@@ -152,6 +152,7 @@ jobs:
               <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-adapter</artifactId></dependency>
               <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-password-bcrypt</artifactId></dependency>
               <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-password-argon2</artifactId></dependency>
+              <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-credential-postgres</artifactId></dependency>
               <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-audit-postgres</artifactId></dependency>
               <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-vault-domain</artifactId></dependency>
               <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-vault-spi</artifactId></dependency>
