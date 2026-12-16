@@ -34,7 +34,7 @@ public final class Argon2idPasswordCredentialAdapter implements PasswordCredenti
     private static final int SALT_LENGTH = 16;
     private static final int HASH_LENGTH = 32;
     private static final int MIN_MEMORY_KIB = 8;
-    private static final int MAX_MEMORY_KIB = 256 * 1024;
+    private static final int MAX_MEMORY_KIB = 64 * 1024;
     private static final int MAX_ITERATIONS = 10;
     private static final int MAX_PARALLELISM = 8;
     private static final Pattern PHC_PATTERN = Pattern.compile(
@@ -134,17 +134,21 @@ public final class Argon2idPasswordCredentialAdapter implements PasswordCredenti
             int passes,
             int lanes
     ) {
-        byte[] passwordBytes = PasswordConverter.UTF8.convert(password);
         byte[] output = new byte[HASH_LENGTH];
-        Argon2Parameters.Builder builder = new Argon2Parameters.Builder(Argon2Parameters.ARGON2_id)
-                .withVersion(Argon2Parameters.ARGON2_VERSION_13)
-                .withSalt(salt)
-                .withMemoryAsKB(memory)
-                .withIterations(passes)
-                .withParallelism(lanes);
-        Argon2Parameters parameters = builder.build();
+        byte[] passwordBytes = null;
+        Argon2Parameters.Builder builder = null;
+        Argon2Parameters parameters = null;
 
         try {
+            passwordBytes = PasswordConverter.UTF8.convert(password);
+            builder = new Argon2Parameters.Builder(Argon2Parameters.ARGON2_id)
+                    .withVersion(Argon2Parameters.ARGON2_VERSION_13)
+                    .withSalt(salt)
+                    .withMemoryAsKB(memory)
+                    .withIterations(passes)
+                    .withParallelism(lanes);
+            parameters = builder.build();
+
             Argon2BytesGenerator generator = new Argon2BytesGenerator();
             generator.init(parameters);
             generator.generateBytes(passwordBytes, output);
@@ -153,9 +157,15 @@ public final class Argon2idPasswordCredentialAdapter implements PasswordCredenti
             Arrays.fill(output, (byte) 0);
             throw failure;
         } finally {
-            Arrays.fill(passwordBytes, (byte) 0);
-            builder.clear();
-            parameters.clear();
+            if (passwordBytes != null) {
+                Arrays.fill(passwordBytes, (byte) 0);
+            }
+            if (builder != null) {
+                builder.clear();
+            }
+            if (parameters != null) {
+                parameters.clear();
+            }
         }
     }
 
