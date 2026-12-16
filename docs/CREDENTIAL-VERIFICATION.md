@@ -32,6 +32,9 @@ Do not bulk-rehash without the user's password. Do not force resets as a migrati
 - PasswordCredentialPort defines hash, verify and needs-rehash operations.
 - needsRehash must only be evaluated after successful verification; it is not an authentication decision.
 - A rehash is not complete until the new hash is persisted atomically at the authoritative credential persistence boundary.
+- `PasswordCredentialStorePort.replaceHashIfVersion` provides compare-and-set using the credential row version; a false result means another operation changed the password and the stale rehash must be discarded.
+- Identity user creation and credential creation must share one Hibernate Reactive UnitOfWork/session transaction. The Security PostgreSQL adapter joins the active session rather than creating its own transaction.
+- Security migration V202 creates the identity-neutral credential table. Identity owns the legacy data backfill and must run it after V202 before dropping `identity_users.password_hash`.
 - If concurrent credential changes occur, use compare-and-set/version fencing so a stale login cannot overwrite a newer password change.
 - Malformed or unsupported hashes fail verification.
 - Argon2 parameters embedded in persisted hashes are untrusted. Apply strict bounds to memory, iterations, parallelism, salt length, digest length and encoded size before running the KDF.
@@ -47,8 +50,9 @@ Do not bulk-rehash without the user's password. Do not force resets as a migrati
 3. Use Argon2id for new credential hashes through the migrating adapter.
 4. After successful legacy BCrypt verification, calculate a new Argon2id hash and atomically replace the stored value.
 5. Keep the old hash if replacement fails; authentication result and credential persistence must be handled as separate failure cases.
-6. Move Identity login to the Security adapter and credential persistence boundary without changing subject identifiers.
-7. Remove the legacy Identity hasher only after all consumers and stored records are migrated and rollback has been tested.
+6. Move Identity registration and login to the Security adapter and credential persistence boundary without changing subject identifiers.
+7. Create the Security credential row in the same transaction as the Identity user row; backfill existing rows before dropping the legacy password column.
+8. Remove the legacy Identity hasher only after all consumers and stored records are migrated and rollback has been tested.
 
 ## References
 
