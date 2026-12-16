@@ -64,14 +64,15 @@ public final class BCryptPasswordCredentialAdapter implements PasswordCredential
     @Override
     public boolean needsRehash(PasswordHash existingHash) {
         Objects.requireNonNull(existingHash, "existing password hash cannot be null");
-        if (!isSupportedHash(existingHash.encoded())) {
+        Matcher matcher = BCRYPT_2A.matcher(existingHash.encoded());
+        if (!matcher.matches()) {
             return true;
         }
-        Matcher matcher = BCRYPT_2A.matcher(existingHash.encoded());
-        matcher.matches(); // guaranteed by isSupportedHash above
 
         int existingWorkFactor = Integer.parseInt(matcher.group(1));
-        return existingWorkFactor < targetWorkFactor;
+        return existingWorkFactor < MIN_WORK_FACTOR
+                || existingWorkFactor > MAX_WORK_FACTOR
+                || existingWorkFactor < targetWorkFactor;
     }
 
     private static boolean isSupportedHash(String encoded) {
