@@ -6,7 +6,7 @@
   <name>Numou Security</name><description>Reusable security, contextual authorization, audit, vault and secret-management capability.</description>
   <modules>
     <module>bom</module><module>security-domain</module><module>security-spi</module><module>security-application</module><module>security-adapter</module>
-    <module>security-password-bcrypt</module><module>security-password-argon2</module><module>security-audit-postgres</module>
+    <module>security-password-bcrypt</module><module>security-password-argon2</module><module>security-credential-postgres</module><module>security-audit-postgres</module>
     <!-- Social Graph integration is preserved outside the release reactor until its public capability contract is independently available. -->
     <module>security-vault-domain</module><module>security-vault-spi</module><module>security-vault-application</module><module>security-vault-postgres</module><module>security-vault-crypto</module>
   </modules>
