@@ -22,6 +22,8 @@
 - Preserve legacy hash compatibility during migration; never assume all existing hashes use one algorithm or parameter set.
 - Do not bulk-rehash without the user's password or force resets as a migration shortcut.
 - Rehash only after successful verification and persist the replacement atomically at the authoritative credential store.
+- Use `PasswordCredentialStorePort.replaceHashIfVersion` with the version read during verification; treat false as a concurrent update and never retry with a stale password hash.
+- Credential persistence adapters must join the caller active UnitOfWork/session transaction; do not open a second transaction for user-plus-credential registration.
 - Keep encoded KDF parameters bounded before verification; never trust cost parameters read from persisted hashes.
 - Run memory-hard KDF work on a bounded worker pool, never a reactive event loop; cap concurrent derivations and apply rate limiting before password verification.
 - Use constant-time digest comparison and per-hash cryptographically random salts.
