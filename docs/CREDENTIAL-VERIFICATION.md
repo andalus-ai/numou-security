@@ -4,30 +4,53 @@
 
 Security owns password credential policy, hashing and verification. Identity owns canonical subjects and profiles. Identity must not maintain a parallel password-hashing or credential-policy implementation. Credential record persistence must be migrated behind an explicitly owned Security persistence boundary without duplicating canonical identity records.
 
-## Legacy implementation
+## Algorithms and policy
 
-The current numou-identity adapter uses org.mindrot:jbcrypt:0.4 with work factor 12. It generates BCrypt $2a$ hashes. This is a concrete compatibility requirement, not evidence that every stored credential uses the same format. Inventory stored hash prefixes, source systems and authentication paths before changing or re-encoding records.
+New password hashes use Argon2id v1.3 in PHC string format. The initial OWASP-aligned baseline is:
 
-## Security contracts
+- Memory: 19,456 KiB (19 MiB)
+- Iterations: 2
+- Parallelism: 1
+- Salt: 16 random bytes per hash
+- Output: 32 bytes
+
+Benchmark this policy on production-class hardware and configure limits for the actual deployment. Do not silently reduce the policy below the OWASP baseline. Revisit parameters through a reviewed policy change.
+
+The Argon2 adapter uses Bouncy Castle `bcprov-jdk18on:1.87`. It accepts mutable password arrays and converts them to UTF-8 bytes for derivation; temporary password bytes and derived material are cleared after use. Callers should still clear their input arrays in a finally block.
+
+## Legacy BCrypt compatibility
+
+The current numou-identity adapter uses org.mindrot:jbcrypt:0.4 with work factor 12 and generates BCrypt `$2a$` hashes. This remains a compatibility requirement, not the preferred algorithm for new credentials.
+
+The Security BCrypt adapter verifies the existing `$2a$` format. The migrating adapter writes Argon2id for new credentials and continues to verify legacy BCrypt hashes. Every successfully verified BCrypt hash is eligible for upgrade to the current Argon2id policy.
+
+Do not bulk-rehash without the user's password. Do not force resets as a migration shortcut. Keep legacy verification available until the credential inventory confirms the migration is complete.
+
+## Verification and upgrade contract
 
 - PasswordHash is an opaque encoded value with redacted toString().
 - PasswordCredentialPort defines hash, verify and needs-rehash operations.
-- Raw passwords cross the port as mutable character arrays; callers should clear them in a finally block.
-- The BCrypt compatibility adapter is framework-independent and supports the legacy $2a$ format. Unsupported or malformed hashes fail verification.
-- The jBCrypt API accepts immutable strings, so the compatibility adapter creates a transient String from the supplied character array. Clearing the caller array does not guarantee erasure of that intermediate copy.
-- The adapter's configured work factor is a minimum target. A lower-cost hash is eligible for rehash after successful verification; a higher-cost hash is never downgraded.
-- needsRehash must only be evaluated after successful verification. It must never be used to decide whether a password is valid.
-- The BCrypt adapter is a migration bridge, not the final password-hashing policy. Do not introduce new algorithms or change the default work factor without a separately reviewed policy, production-class calibration and compatibility tests.
-- Malformed stored hashes must fail authentication. Infrastructure failures must not be translated into successful authentication or a password mismatch that hides an outage.
+- needsRehash must only be evaluated after successful verification; it is not an authentication decision.
+- A rehash is not complete until the new hash is persisted atomically at the authoritative credential persistence boundary.
+- If concurrent credential changes occur, use compare-and-set/version fencing so a stale login cannot overwrite a newer password change.
+- Malformed or unsupported hashes fail verification.
+- Argon2 parameters embedded in persisted hashes are untrusted. Apply strict bounds to memory, iterations, parallelism, salt length, digest length and encoded size before running the KDF.
+- Use constant-time digest comparison.
 - Never log raw passwords, encoded hashes, access tokens or session secrets.
+- Infrastructure failures must not be translated into successful authentication or silently hidden as a password mismatch.
 
 ## Migration sequence
 
-1. Inventory hash formats and authentication flows; identify the authoritative credential store and transaction boundary.
-2. Preserve existing $2a$ hashes through the Security BCrypt compatibility adapter.
-3. Select and calibrate the target password hashing policy; retain old-format verification during the migration window.
-4. Add successful-verification rehash orchestration and atomic credential replacement at the credential-owning persistence boundary.
-5. Move Identity login to the Security credential contract without changing subject identifiers or credential records prematurely.
-6. Remove the legacy Identity hasher only after all consumers and stored records are migrated and rollback has been tested.
+1. Inventory stored hash prefixes, source systems, login flows and the authoritative credential store.
+2. Keep existing `$2a$` hashes verifiable through the BCrypt adapter.
+3. Use Argon2id for new credential hashes through the migrating adapter.
+4. After successful legacy BCrypt verification, calculate a new Argon2id hash and atomically replace the stored value.
+5. Keep the old hash if replacement fails; authentication result and credential persistence must be handled as separate failure cases.
+6. Move Identity login to the Security adapter and credential persistence boundary without changing subject identifiers.
+7. Remove the legacy Identity hasher only after all consumers and stored records are migrated and rollback has been tested.
 
-Do not bulk-rehash without the user's password. Do not reset credentials as a migration shortcut. Apply online rate limiting and monitor verification latency without recording password or hash material.
+## References
+
+- OWASP Password Storage Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+- RFC 9106, Argon2 Memory-Hard Function: https://www.rfc-editor.org/rfc/rfc9106
+- Bouncy Castle Java: https://www.bouncycastle.org/download/bouncy-castle-java/
