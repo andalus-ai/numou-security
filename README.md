@@ -26,35 +26,7 @@ Capability BOM: tech.kayys.numou:numou-security-bom:0.1.0-SNAPSHOT
 Source package repository: https://maven.pkg.github.com/andalus-ai/numu
 Publication target: https://maven.pkg.github.com/andalus-ai/numou-security
 
-Configure Maven settings so the neutral parent can be resolved before the project POM is read. Add a server and an active repository profile (substitute a suitable username and inject the token through an environment variable):
-
-```xml
-<settings>
-  <servers>
-    <server>
-      <id>github</id>
-      <username>${env.GITHUB_ACTOR}</username>
-      <password>${env.GITHUB_TOKEN}</password>
-    </server>
-  </servers>
-  <profiles>
-    <profile>
-      <id>numou-packages</id>
-      <repositories>
-        <repository>
-          <id>github</id>
-          <url>https://maven.pkg.github.com/andalus-ai/numu</url>
-        </repository>
-      </repositories>
-    </profile>
-  </profiles>
-  <activeProfiles>
-    <activeProfile>numou-packages</activeProfile>
-  </activeProfiles>
-</settings>
-```
-
-The token needs package read access to the Core repository and package write access to this repository for publication. Never commit credentials.
+Configure Maven settings with environment-backed GitHub credentials. Never commit tokens.
 
 ## Build
 
@@ -70,29 +42,26 @@ A clean independent build requires the neutral parent, shared platform BOM and a
 - Authorization: contextual RBAC/ABAC, permission and policy evaluation, resource/action decisions and enforcement contracts.
 - Security audit: authentication, credential lifecycle and policy-decision security records.
 - Vault: secret lifecycle, encrypted secret storage, cryptographic envelope operations and PostgreSQL persistence.
-- Security adapters: Quarkus request/security filters and replaceable credential-verification implementations. The BCrypt module is a compatibility adapter, not a declaration of the final password-hashing policy.
+- Password hashing: Argon2id for new hashes; BCrypt remains available only as a legacy verification bridge during migration.
 - Social Graph authorization composition is not part of the Security capability release.
 
 Identity owns canonical subjects and profile records. Security owns credential policy and verification; the credential persistence boundary must be explicitly composed and migrated without duplicating identity subjects. Core (numu) owns tenant lifecycle and tenant context. Tenant membership is not an implicit role grant. Business audit facts remain owned by their business capabilities.
 
-## Build prerequisites
-
-- Java 21.
-- Published tech.kayys.numou:numou-parent:0.1.0-SNAPSHOT and Core platform BOM tech.kayys.numou:numou-bom:0.1.0-SNAPSHOT.
-- Core Foundation and other platform contracts referenced by the active Security/Vault reactor.
-- GitHub Packages read access to andalus-ai/numu and write access to this repository's package endpoint.
-
-Configure credentials using environment-backed Maven settings; never commit tokens. A clean independent build is not accepted until the parent, Core BOM and all required Core artifacts resolve from GitHub Packages in a clean environment.
-
 ## Scope notes
 
-The active Maven reactor and Security BOM contain only the supported Security and Vault capability modules. Two older secret-management source trees, vault-secret/ and vault-secret-cloud/, remain in the repository as migration references but are deliberately excluded from both the release reactor and BOM. They currently use obsolete package/API contracts, so they must not be compiled or published as supported artifacts. Reintroduce their functionality only through the active Vault contracts, with explicit dependency ownership, tenant isolation, tests and a clean-room consumer build. Do not delete these source trees as part of this boundary correction.
+The active Maven reactor and Security BOM contain only the supported Security and Vault capability modules. Two older secret-management source trees, vault-secret/ and vault-secret-cloud/, remain as migration references but are excluded from both the release reactor and BOM. Reintroduce their functionality only through active Vault contracts, with explicit dependency ownership, tenant isolation, tests and a clean-room consumer build. Do not delete these source trees as part of this boundary correction.
 
 The social-graph-adapter/ source is likewise retained as a migration artifact but excluded from the active reactor and Security BOM. Re-enable it only after a separately owned Social Graph capability publishes versioned domain/application contracts; Security must not absorb Social Graph ownership.
 
-## Password compatibility adapter
+## Password credential migration
 
-numou-security-password-bcrypt preserves the existing Identity org.mindrot:jbcrypt BCrypt format ($2a$) and supports rehash decisions based on a configured minimum work factor. It does not move credential persistence, switch the Identity login path, bulk-rehash records or select the final password-hashing algorithm. Configure the work factor explicitly and calibrate it on production-class hardware before deployment. The jBCrypt API requires a transient immutable String; callers should still clear their mutable input arrays in a finally block, but must not assume this erases every in-memory copy.
+- `numou-security-password-argon2` writes new Argon2id v1.3 hashes in PHC string format. Its initial baseline is 19 MiB memory, two iterations, one lane, a 16-byte random salt and a 32-byte output.
+- The policy is configurable and must be benchmarked on production-class hardware. The initial baseline is aligned with the OWASP Password Storage Cheat Sheet; it is not a universal latency or capacity guarantee.
+- `MigratingPasswordCredentialAdapter` writes Argon2id and verifies both Argon2id and the existing Identity jBCrypt `$2a$` format. A verified BCrypt hash is marked for upgrade.
+- The adapter does not persist credentials or perform the upgrade itself. The application must replace the hash atomically at the authoritative credential persistence boundary after successful verification.
+- Encoded Argon2 parameters are treated as untrusted input and bounded before derivation. This prevents an attacker-controlled stored hash from requesting unbounded memory or CPU.
+- Bouncy Castle `bcprov-jdk18on` is pinned to 1.87 for the Argon2 implementation. Keep it current through dependency/security review.
+- The jBCrypt compatibility adapter remains isolated and is not used for new hashes by the migrating adapter.
 
 ## Source provenance
 
