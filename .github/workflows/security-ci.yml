@@ -47,7 +47,8 @@ jobs:
           modules = [n.text for n in root.findall("m:modules/m:module", ns)]
           expected = {
               "security-domain", "security-spi", "security-application",
-              "security-adapter", "security-audit-postgres",
+              "security-adapter", "security-password-bcrypt",
+              "security-password-argon2", "security-audit-postgres",
               "security-vault-domain", "security-vault-spi",
               "security-vault-application", "security-vault-postgres",
               "security-vault-crypto",
@@ -107,6 +108,7 @@ jobs:
             -Daether.connector.http.retryHandler.intervalMax=30000 \
             -Daether.transport.http.retryHandler.count=8 \
             -Daether.transport.http.retryHandler.interval=5000 \
+            -Daether.transport.http.retryHandler.intervalMax=30000 \
             -f numu/core/pom.xml \
             install -DskipTests
       - name: Verify and install the complete Security and Vault reactor
@@ -148,6 +150,8 @@ jobs:
               <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-spi</artifactId></dependency>
               <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-application</artifactId></dependency>
               <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-adapter</artifactId></dependency>
+              <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-password-bcrypt</artifactId></dependency>
+              <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-password-argon2</artifactId></dependency>
               <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-audit-postgres</artifactId></dependency>
               <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-vault-domain</artifactId></dependency>
               <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-vault-spi</artifactId></dependency>
