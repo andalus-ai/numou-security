@@ -106,7 +106,7 @@ public final class PostgresVaultAuditOutboxAdapter implements VaultAuditOutboxPo
             UPDATE vault_audit_outbox
             SET published_at = ?, lease_owner = NULL, lease_until = NULL, last_error = NULL
             WHERE event_id = ? AND lease_owner = ? AND published_at IS NULL
-              AND dead_lettered_at IS NULL
+              AND dead_lettered_at IS NULL AND lease_until > CURRENT_TIMESTAMP
             """, statement -> {
                 statement.setTimestamp(1, Timestamp.from(publishedAt));
                 statement.setObject(2, eventId);

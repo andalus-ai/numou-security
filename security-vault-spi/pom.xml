@@ -8,5 +8,6 @@
     <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-vault-domain</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-domain</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>io.smallrye.reactive</groupId><artifactId>mutiny</artifactId></dependency>
+    <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
   </dependencies>
 </project>

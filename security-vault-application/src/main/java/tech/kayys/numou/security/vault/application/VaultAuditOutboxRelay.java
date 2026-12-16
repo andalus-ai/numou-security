@@ -5,6 +5,7 @@ import tech.kayys.numou.security.vault.spi.VaultAuditOutboxEvent;
 import tech.kayys.numou.security.vault.spi.VaultAuditOutboxPort;
 import tech.kayys.numou.security.vault.spi.VaultAuditPublisherPort;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -20,10 +21,17 @@ public final class VaultAuditOutboxRelay {
 
     private final VaultAuditOutboxPort outbox;
     private final VaultAuditPublisherPort publisher;
+    private final Clock clock;
 
     public VaultAuditOutboxRelay(VaultAuditOutboxPort outbox, VaultAuditPublisherPort publisher) {
+        this(outbox, publisher, Clock.systemUTC());
+    }
+
+    /** Clock injection keeps acknowledgement and retry timestamps deterministic in tests. */
+    public VaultAuditOutboxRelay(VaultAuditOutboxPort outbox, VaultAuditPublisherPort publisher, Clock clock) {
         this.outbox = Objects.requireNonNull(outbox, "outbox is required");
         this.publisher = Objects.requireNonNull(publisher, "publisher is required");
+        this.clock = Objects.requireNonNull(clock, "clock is required");
     }
 
     /** Claims no more than limit records and processes each independently. */
@@ -49,10 +57,10 @@ public final class VaultAuditOutboxRelay {
 
     private Uni<Void> deliver(VaultAuditOutboxEvent event, String workerId) {
         return publisher.publish(event)
-                .flatMap(ignored -> outbox.markPublished(event.eventId(), workerId, Instant.now()))
+                .flatMap(ignored -> outbox.markPublished(event.eventId(), workerId, clock.instant()))
                 .onFailure().recoverWithUni(failure -> {
                     boolean deadLetter = event.attempts() >= MAX_ATTEMPTS;
-                    Instant retryAt = Instant.now().plus(backoff(event.attempts()));
+                    Instant retryAt = clock.instant().plus(backoff(event.attempts()));
                     // Do not persist exception messages: providers can accidentally include
                     // credentials or payload fragments in them.
                     String safeError = failure.getClass().getSimpleName();
