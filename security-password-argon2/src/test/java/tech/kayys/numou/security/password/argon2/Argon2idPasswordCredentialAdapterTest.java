@@ -54,8 +54,11 @@ class Argon2idPasswordCredentialAdapterTest {
 
     @Test
     void rejectsUnsafePolicyConfiguration() {
+        assertDoesNotThrow(() -> new Argon2idPasswordCredentialAdapter(8 * 1024, 1, 1));
         assertThrows(IllegalArgumentException.class,
                 () -> new Argon2idPasswordCredentialAdapter(4 * 1024, 1, 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Argon2idPasswordCredentialAdapter(65 * 1024, 1, 1));
         assertThrows(IllegalArgumentException.class,
                 () -> new Argon2idPasswordCredentialAdapter(19 * 1024, 11, 1));
         assertThrows(IllegalArgumentException.class,

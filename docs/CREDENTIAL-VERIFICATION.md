@@ -14,7 +14,7 @@ New password hashes use Argon2id v1.3 in PHC string format. The initial OWASP-al
 - Salt: 16 random bytes per hash
 - Output: 32 bytes
 
-Benchmark this policy on production-class hardware and configure limits for the actual deployment. Do not silently reduce the policy below the OWASP baseline. Revisit parameters through a reviewed policy change.
+Benchmark this policy on production-class hardware and configure limits for the actual deployment. Do not silently reduce the policy below the OWASP baseline. The adapter also enforces hard parsing/configuration bounds of 8 MiB–64 MiB memory, 1–10 iterations and 1–8 lanes; the 8 MiB lower bound is a safety floor, not a recommended deployment policy. Revisit parameters through a reviewed policy change.
 
 The Argon2 adapter uses Bouncy Castle `bcprov-jdk18on:1.87`. It accepts mutable password arrays and converts them to UTF-8 bytes for derivation; temporary password bytes and derived material are cleared after use. Callers should still clear their input arrays in a finally block.
 

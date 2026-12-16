@@ -33,7 +33,7 @@ public final class Argon2idPasswordCredentialAdapter implements PasswordCredenti
 
     private static final int SALT_LENGTH = 16;
     private static final int HASH_LENGTH = 32;
-    private static final int MIN_MEMORY_KIB = 8;
+    private static final int MIN_MEMORY_KIB = 8 * 1024;
     private static final int MAX_MEMORY_KIB = 64 * 1024;
     private static final int MAX_ITERATIONS = 10;
     private static final int MAX_PARALLELISM = 8;
