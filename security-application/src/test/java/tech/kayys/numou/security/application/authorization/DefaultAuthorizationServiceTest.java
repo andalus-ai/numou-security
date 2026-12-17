@@ -13,7 +13,9 @@ import tech.kayys.numou.security.domain.valueobject.Decision;
 import tech.kayys.numou.security.spi.port.PolicyPort;
 import tech.kayys.numou.security.spi.port.AuthorizationServicePort;
 import tech.kayys.numou.security.spi.port.ResourceAuthorizationPort;
+import tech.kayys.numou.security.spi.authorization.ResourceTypeDefinition;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
