@@ -19,8 +19,7 @@ import java.util.Objects;
  *
  * <p>RBAC is necessary but not always sufficient. A trusted resource-policy
  * requirement must explicitly classify a resource as RBAC-only; otherwise
- * resource authorization is mandatory and absence of either the requirement
- * policy or evaluator is a denial.
+ * resource authorization is mandatory and absence of the evaluator is a denial.
  */
 @ApplicationScoped
 public class DefaultAuthorizationService implements AuthorizationService, AuthorizationServicePort {
@@ -57,15 +56,20 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
         this.requirementPort = requirementPort;
     }
 
+    /**
+     * The requirement policy is a mandatory CDI dependency: a consuming
+     * application without one must fail during bean resolution/startup rather
+     * than serving requests with an implicit RBAC-only fallback.
+     */
     @Inject
     public DefaultAuthorizationService(
             PolicyPort policyPort,
             Instance<ResourceAuthorizationPort> resourceAuthorizationInstances,
-            Instance<ResourceAuthorizationRequirementPort> requirementInstances) {
+            ResourceAuthorizationRequirementPort requirementPort) {
         this(
                 policyPort,
                 resolve(resourceAuthorizationInstances),
-                resolve(requirementInstances));
+                Objects.requireNonNull(requirementPort, "requirementPort cannot be null"));
     }
 
     private static <T> T resolve(Instance<T> instances) {

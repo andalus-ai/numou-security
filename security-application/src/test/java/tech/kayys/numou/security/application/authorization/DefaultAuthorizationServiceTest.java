@@ -103,6 +103,22 @@ class DefaultAuthorizationServiceTest {
     }
 
     @Test
+    void shouldDenyWhenPrincipalIsNotMemberOfTenant() {
+        var memberTenant = TenantId.of(UUID.randomUUID());
+        var foreignTenant = TenantId.of(UUID.randomUUID());
+        var principal = Principal.of(PrincipalId.of(UUID.randomUUID()), "alice", memberTenant);
+        var request = AccessRequest.of(principal, foreignTenant, ActionType.READ, RESOURCE);
+        var authService = new DefaultAuthorizationService(
+                (p, t) -> Uni.createFrom().item(Set.of(Permission.of(RESOURCE, "read"))),
+                req -> Uni.createFrom().item(AccessDecision.allow("must not run")),
+                resourceType -> true);
+
+        var decision = authService.authorize(request).await().indefinitely();
+
+        assertEquals(Decision.DENY, decision.decision());
+    }
+
+    @Test
     void shouldFailClosedWhenRequirementPolicyFails() {
         var authService = new DefaultAuthorizationService(
                 grantingPolicy(), request -> Uni.createFrom().item(AccessDecision.allow("allowed")),
