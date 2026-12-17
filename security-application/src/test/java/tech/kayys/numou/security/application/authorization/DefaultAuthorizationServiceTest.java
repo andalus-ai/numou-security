@@ -22,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DefaultAuthorizationServiceTest {
 
-
     @Test
     void shouldExposeAuthorizationThroughPublicSecuritySpi() {
         PolicyPort policyPort = (principal, tenant) -> Uni.createFrom().item(Set.of());
@@ -72,6 +71,55 @@ class DefaultAuthorizationServiceTest {
         var decision = authService.authorize(request).await().indefinitely();
 
         assertEquals(Decision.DENY, decision.decision());
+    }
+
+    @Test
+    void shouldRequireResourcePolicyForConcreteInstanceEvenWhenRbacAllows() {
+        var tenantId = TenantId.of(UUID.randomUUID());
+        var principal = Principal.of(PrincipalId.of(UUID.randomUUID()), "alice", tenantId);
+        var request = new AccessRequest(principal, tenantId, ActionType.READ, "accounting-ledger", "ledger-42", "");
+
+        PolicyPort policyPort = (p, t) -> Uni.createFrom().item(Set.of(Permission.of("accounting-ledger", "read")));
+        var authService = new DefaultAuthorizationService(policyPort);
+
+        var decision = authService.authorize(request).await().indefinitely();
+
+        assertEquals(Decision.DENY, decision.decision());
+        assertTrue(decision.reason().contains("Resource-level authorization is required"));
+    }
+
+    @Test
+    void shouldAllowInstanceOnlyWhenResourcePolicyAllows() {
+        var tenantId = TenantId.of(UUID.randomUUID());
+        var principal = Principal.of(PrincipalId.of(UUID.randomUUID()), "alice", tenantId);
+        var request = new AccessRequest(principal, tenantId, ActionType.READ, "accounting-ledger", "ledger-42", "");
+
+        PolicyPort policyPort = (p, t) -> Uni.createFrom().item(Set.of(Permission.of("accounting-ledger", "read")));
+        ResourceAuthorizationPort resourcePolicy = req -> {
+            assertEquals("ledger-42", req.resourceId());
+            return Uni.createFrom().item(AccessDecision.allow("Principal is assigned to this ledger"));
+        };
+        var authService = new DefaultAuthorizationService(policyPort, resourcePolicy);
+
+        var decision = authService.authorize(request).await().indefinitely();
+
+        assertEquals(Decision.ALLOW, decision.decision());
+    }
+
+    @Test
+    void shouldDenyInstanceWhenResourcePolicyDenies() {
+        var tenantId = TenantId.of(UUID.randomUUID());
+        var principal = Principal.of(PrincipalId.of(UUID.randomUUID()), "alice", tenantId);
+        var request = new AccessRequest(principal, tenantId, ActionType.READ, "accounting-ledger", "ledger-42", "");
+
+        PolicyPort policyPort = (p, t) -> Uni.createFrom().item(Set.of(Permission.of("accounting-ledger", "read")));
+        ResourceAuthorizationPort resourcePolicy = req -> Uni.createFrom().item(AccessDecision.deny("Ledger assignment missing"));
+        var authService = new DefaultAuthorizationService(policyPort, resourcePolicy);
+
+        var decision = authService.authorize(request).await().indefinitely();
+
+        assertEquals(Decision.DENY, decision.decision());
+        assertTrue(decision.reason().contains("Ledger assignment missing"));
     }
 
     @Test
