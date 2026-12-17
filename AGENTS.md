@@ -22,7 +22,9 @@
 - Missing verified request context, principal mismatch, tenant mismatch, unknown roles and unavailable policy infrastructure must fail closed.
 - Role-to-permission matrices are defaults, not a substitute for tenant/company/ledger/resource ownership policy.
 - Do not treat tenant membership as authorization to every resource in the tenant.
-- Resource-level policy may be optional only for resource classes explicitly declared RBAC-only. Company, ledger, fiscal-period and other ownership-sensitive resources require resource authorization and must deny when that evaluator is unavailable.
+- A resource type is RBAC-only only when a trusted server-side requirement policy explicitly classifies it as such. Unknown resource types must require resource authorization.
+- Company, ledger, fiscal-period and other ownership-sensitive resources must require resource authorization and deny when either the requirement policy or evaluator is unavailable.
+- A failed requirement-policy lookup or resource evaluator must never be converted into an allow decision.
 - Background jobs and service-to-service calls require explicit trusted execution identities and policy adapters. Never fabricate an HTTP request context or reuse request-scoped identity.
 - Keep decision evaluation, enforcement and audit guarantees explicit. Do not turn audit-sink failure into an allow decision.
 
