@@ -16,6 +16,22 @@
 - Do not log bearer tokens, passwords, session identifiers or raw identity claims.
 - Keep proxy-derived client addresses disabled unless the deployment has a trusted-proxy boundary and explicit configuration.
 
+## Verified request context
+- Cross-capability consumers must use `CurrentPrincipalContextPort` from `security-spi` to obtain the current `VerifiedPrincipalContext`.
+- The adapter implementation must read only the context established by `RequestSecurityFilter` after authentication and `TenantGuard` resolution.
+- Never reconstruct a principal from an actor label, username, JWT claim, request header, or Foundation request-context string.
+- Treat an absent context as unauthenticated/unavailable and fail closed for operations that require a principal; background work must establish its own explicit service-principal context.
+- Tenant membership is identity context, not authorization. Consumers must still authorize requested resources and actions through Security authorization contracts.
+- Do not expose bearer tokens, credentials, raw claims, or mutable request objects through the context SPI.
+
+## Authorization and resource scope
+- Tenant membership and type-level RBAC permission do not prove access to a particular resource instance.
+- Every `AccessRequest` with a nonblank `resourceId` must pass the configured `ResourceAuthorizationPort` after RBAC permits; if no resource evaluator is configured, deny.
+- Collection-level requests (blank `resourceId`) may use type-level RBAC, with optional ABAC evaluation when configured. Collection queries must independently constrain results to the verified tenant and authorized resource scope; an allow decision for a collection is not permission to return every tenant row.
+- Resource adapters must verify resource existence and tenant ownership before evaluating instance grants, and must not reveal cross-tenant existence.
+- Finance's `accounting-ledger` resource type must use instance-level policy for ledger-specific operations. Do not add ledger authorization to physical `numou-access-control`.
+- Missing or unavailable resource policy must fail closed for instance requests. Never fall back to broad RBAC.
+
 ## Credential safety
 - Never persist or log raw passwords, encoded password hashes, bearer tokens, session identifiers or MFA secrets in application logs.
 - Use Argon2id for new password hashes. Keep BCrypt only as a legacy verification bridge while existing credentials are migrated.
