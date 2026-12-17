@@ -16,9 +16,9 @@ import java.util.Objects;
 /**
  * Default implementation of {@link AuthorizationService} (security02.md §P3-06).
  *
- * <p>Evaluates role-based permissions via {@link PolicyPort} and {@link PermissionEvaluator}.
- * If RBAC permits and a {@link ResourceAuthorizationPort} is configured, further evaluates
- * fine-grained ABAC/resource policy.
+ * <p>Evaluates tenant-scoped RBAC first. Requests naming a concrete resource instance
+ * additionally require resource-level authorization. The absence of that evaluator
+ * is a denial, never an implicit grant to every instance in the tenant.
  */
 @ApplicationScoped
 public class DefaultAuthorizationService implements AuthorizationService, AuthorizationServicePort {
@@ -58,6 +58,19 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
                     if (!rbacDecision.allowed()) {
                         return Uni.createFrom().item(rbacDecision);
                     }
+
+                    // A type-level permission is sufficient for collection operations only.
+                    // Once a caller names an instance, an explicit resource policy must decide.
+                    if (request.resourceId() != null && !request.resourceId().isBlank()) {
+                        if (resourceAuthorizationPort == null) {
+                            return Uni.createFrom().item(AccessDecision.deny(
+                                    "Resource-level authorization is required for "
+                                            + request.resourceType() + " instance access, but no policy is configured"));
+                        }
+                        return resourceAuthorizationPort.evaluate(request);
+                    }
+
+                    // Preserve optional ABAC evaluation for collection-level requests when configured.
                     if (resourceAuthorizationPort != null) {
                         return resourceAuthorizationPort.evaluate(request);
                     }
