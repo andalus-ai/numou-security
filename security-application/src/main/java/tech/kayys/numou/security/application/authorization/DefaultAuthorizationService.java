@@ -10,40 +10,51 @@ import tech.kayys.numou.security.domain.authorization.PermissionEvaluator;
 import tech.kayys.numou.security.spi.port.PolicyPort;
 import tech.kayys.numou.security.spi.port.AuthorizationServicePort;
 import tech.kayys.numou.security.spi.port.ResourceAuthorizationPort;
+import tech.kayys.numou.security.spi.port.ResourceTypeRegistryPort;
 
 import java.util.Objects;
 
 /**
- * Default implementation of {@link AuthorizationService} (security02.md §P3-06).
- *
- * <p>Evaluates role-based permissions via {@link PolicyPort} and {@link PermissionEvaluator}.
- * If RBAC permits and a {@link ResourceAuthorizationPort} is configured, further evaluates
- * fine-grained ABAC/resource policy.
+ * Evaluates tenant-scoped RBAC first. Concrete instances always require resource-level
+ * authorization; registered resource types can additionally require it for collection access.
  */
 @ApplicationScoped
 public class DefaultAuthorizationService implements AuthorizationService, AuthorizationServicePort {
 
     private final PolicyPort policyPort;
     private final ResourceAuthorizationPort resourceAuthorizationPort;
+    private final ResourceTypeRegistryPort resourceTypeRegistry;
 
     public DefaultAuthorizationService(PolicyPort policyPort) {
-        this(policyPort, (ResourceAuthorizationPort) null);
+        this(policyPort, (ResourceAuthorizationPort) null, null);
     }
 
     public DefaultAuthorizationService(
             PolicyPort policyPort,
             ResourceAuthorizationPort resourceAuthorizationPort) {
+        this(policyPort, resourceAuthorizationPort, null);
+    }
+
+    public DefaultAuthorizationService(
+            PolicyPort policyPort,
+            ResourceAuthorizationPort resourceAuthorizationPort,
+            ResourceTypeRegistryPort resourceTypeRegistry) {
         this.policyPort = Objects.requireNonNull(policyPort, "policyPort cannot be null");
         this.resourceAuthorizationPort = resourceAuthorizationPort;
+        this.resourceTypeRegistry = resourceTypeRegistry;
     }
 
     @Inject
     public DefaultAuthorizationService(
             PolicyPort policyPort,
-            Instance<ResourceAuthorizationPort> resourceAuthorizationInstances) {
+            Instance<ResourceAuthorizationPort> resourceAuthorizationInstances,
+            Instance<ResourceTypeRegistryPort> resourceTypeRegistryInstances) {
         this.policyPort = Objects.requireNonNull(policyPort, "policyPort cannot be null");
         this.resourceAuthorizationPort = (resourceAuthorizationInstances != null && resourceAuthorizationInstances.isResolvable())
                 ? resourceAuthorizationInstances.get()
+                : null;
+        this.resourceTypeRegistry = (resourceTypeRegistryInstances != null && resourceTypeRegistryInstances.isResolvable())
+                ? resourceTypeRegistryInstances.get()
                 : null;
     }
 
@@ -58,6 +69,26 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
                     if (!rbacDecision.allowed()) {
                         return Uni.createFrom().item(rbacDecision);
                     }
+
+                    boolean concreteInstance = request.resourceId() != null && !request.resourceId().isBlank();
+                    boolean registeredCollectionRequiresScope = !concreteInstance
+                            && resourceTypeRegistry != null
+                            && resourceTypeRegistry.find(request.resourceType())
+                                    .map(definition -> definition.instanceScopeRequired())
+                                    .orElse(false);
+
+                    if (concreteInstance || registeredCollectionRequiresScope) {
+                        if (resourceAuthorizationPort == null) {
+                            return Uni.createFrom().item(AccessDecision.deny(
+                                    "Resource-level authorization is required for "
+                                            + request.resourceType()
+                                            + (concreteInstance ? " instance access" : " collection access")
+                                            + ", but no policy is configured"));
+                        }
+                        return resourceAuthorizationPort.evaluate(request);
+                    }
+
+                    // Preserve optional ABAC evaluation for non-protected collection requests.
                     if (resourceAuthorizationPort != null) {
                         return resourceAuthorizationPort.evaluate(request);
                     }
