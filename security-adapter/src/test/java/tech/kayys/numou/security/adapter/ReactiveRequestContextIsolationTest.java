@@ -17,7 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -34,21 +34,24 @@ class ReactiveRequestContextIsolationTest {
     void concurrentRequestScopesRemainIsolatedAcrossMutinyThreadHops() throws Exception {
         var ready = new CountDownLatch(2);
         var release = new CountDownLatch(1);
-
-        try (var executor = Executors.newFixedThreadPool(2)) {
-            Future<String> first = executor.submit(() -> executeRequest(
+        var executor = Executors.newFixedThreadPool(2);
+        try {
+            var first = executor.submit(() -> executeRequest(
                     UUID.randomUUID(), "request-a", ready, release));
-            Future<String> second = executor.submit(() -> executeRequest(
+            var second = executor.submit(() -> executeRequest(
                     UUID.randomUUID(), "request-b", ready, release));
 
-            assertTrue(ready.await(5, java.util.concurrent.TimeUnit.SECONDS),
+            assertTrue(ready.await(5, TimeUnit.SECONDS),
                     "both independent request contexts should be established");
             release.countDown();
 
-            String firstTenant = first.get(10, java.util.concurrent.TimeUnit.SECONDS);
-            String secondTenant = second.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            String firstTenant = first.get(10, TimeUnit.SECONDS);
+            String secondTenant = second.get(10, TimeUnit.SECONDS);
 
             assertNotEquals(firstTenant, secondTenant);
+        } finally {
+            release.countDown();
+            executor.shutdownNow();
         }
     }
 
@@ -72,7 +75,7 @@ class ReactiveRequestContextIsolationTest {
                     new SecurityContext(principal, tenant.value(), Set.of("social-graph-member"), "127.0.0.1"));
 
             ready.countDown();
-            assertTrue(release.await(5, java.util.concurrent.TimeUnit.SECONDS));
+            assertTrue(release.await(5, TimeUnit.SECONDS));
 
             return Uni.createFrom().item("continue")
                     .emitOn(Infrastructure.getDefaultExecutor())
