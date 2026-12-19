@@ -125,7 +125,4 @@ public final class CapabilityCredentialService {
     public record ResolvedCapabilityCredential(CapabilityCredentialId reference, CredentialResource resource,
                                                CredentialPurpose purpose, Instant issuedAt, Instant expiresAt) {}
 
-    public static final class InvalidCapabilityCredentialException extends RuntimeException {
-        public InvalidCapabilityCredentialException() { super("Invalid capability credential"); }
-    }
 }
