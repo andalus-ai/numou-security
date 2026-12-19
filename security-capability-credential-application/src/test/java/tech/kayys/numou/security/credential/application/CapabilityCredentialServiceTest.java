@@ -107,6 +107,9 @@ class CapabilityCredentialServiceTest {
             return Uni.createFrom().item(Optional.ofNullable(values.get(id))
                     .filter(value -> value.resource().tenantId().equals(tenantId)));
         }
+        @Override public Uni<Boolean> confirmUsable(UUID tenantId, CapabilityCredentialId id, Instant now) {
+            return find(tenantId, id).map(found -> found.map(value -> value.usableAt(now)).orElse(false));
+        }
         @Override public Uni<Boolean> revoke(UUID tenantId, CapabilityCredentialId id, Instant at) {
             CapabilityCredential value = values.get(id);
             if (value == null || !value.resource().tenantId().equals(tenantId))
