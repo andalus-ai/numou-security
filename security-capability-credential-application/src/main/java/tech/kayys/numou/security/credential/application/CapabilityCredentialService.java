@@ -81,9 +81,14 @@ public final class CapabilityCredentialService {
                             credential.purpose(), credential.resource(), credential.digestKeyVersion());
                     if (!MessageDigest.isEqual(actual.value(), credential.digest().value()))
                         return Uni.createFrom().failure(new InvalidCapabilityCredentialException());
-                    return Uni.createFrom().item(new ResolvedCapabilityCredential(
-                            credential.id(), credential.resource(), credential.purpose(),
-                            credential.issuedAt(), credential.expiresAt()));
+                    return repository.confirmUsable(expectedResource.tenantId(), credential.id(), now)
+                            .flatMap(stillUsable -> {
+                                if (!stillUsable)
+                                    return Uni.createFrom().failure(new InvalidCapabilityCredentialException());
+                                return Uni.createFrom().item(new ResolvedCapabilityCredential(
+                                        credential.id(), credential.resource(), credential.purpose(),
+                                        credential.issuedAt(), credential.expiresAt()));
+                            });
                 });
     }
 
