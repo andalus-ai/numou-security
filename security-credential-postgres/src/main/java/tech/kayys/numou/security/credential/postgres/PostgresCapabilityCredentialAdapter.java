@@ -35,7 +35,10 @@ public class PostgresCapabilityCredentialAdapter implements CapabilityCredential
         byte[] key = requireKey(keys.verificationKeys(), version);
         byte[] random = new byte[32];
         RANDOM.nextBytes(random);
-        char[] secret = Base64.getUrlEncoder().withoutPadding().encodeToString(random).toCharArray();
+        byte[] encoded = Base64.getUrlEncoder().withoutPadding().encode(random);
+        char[] secret = new char[encoded.length];
+        for (int i = 0; i < encoded.length; i++) secret[i] = (char) (encoded[i] & 0xff);
+        Arrays.fill(encoded, (byte) 0);
         Arrays.fill(random, (byte) 0);
         byte[] digest;
         try { digest = digest(key, secret); }
@@ -66,6 +69,7 @@ public class PostgresCapabilityCredentialAdapter implements CapabilityCredential
         Objects.requireNonNull(tenantId);
         Objects.requireNonNull(now);
         Map<Integer, byte[]> verificationKeys = keys.verificationKeys();
+        List<Map.Entry<Integer, byte[]>> orderedKeys = new ArrayList<>(verificationKeys.entrySet());
         List<byte[]> digests = new ArrayList<>();
         try {
             for (var entry : verificationKeys.entrySet()) {
@@ -81,10 +85,9 @@ public class PostgresCapabilityCredentialAdapter implements CapabilityCredential
         verificationKeys.values().forEach(k -> Arrays.fill(k, (byte) 0));
         return Panache.withTransaction(() -> Panache.getSession().chain(session -> {
             Uni<Optional<CapabilityCredentialReference>> lookup = Uni.createFrom().item(Optional.empty());
-            int index = 0;
-            for (var entry : keys.verificationKeys().entrySet()) {
-                final int keyVersion = entry.getKey();
-                final byte[] candidate = digests.get(index++).clone();
+            for (int index = 0; index < orderedKeys.size(); index++) {
+                final int keyVersion = orderedKeys.get(index).getKey();
+                final byte[] candidate = digests.get(index).clone();
                 lookup = lookup.flatMap(found -> {
                     if (found.isPresent()) return Uni.createFrom().item(found);
                     return session.createSelectionQuery("""
@@ -128,7 +131,11 @@ public class PostgresCapabilityCredentialAdapter implements CapabilityCredential
     }
 
     private static byte[] digest(byte[] key, char[] secret) throws Exception {
-        byte[] input = new String(secret).getBytes(StandardCharsets.US_ASCII);
+        byte[] input = new byte[secret.length];
+        for (int i = 0; i < secret.length; i++) {
+            if (secret[i] > 0x7f) throw new IllegalArgumentException("credential must be ASCII");
+            input[i] = (byte) secret[i];
+        }
         try {
             Mac mac = Mac.getInstance(HMAC);
             mac.init(new SecretKeySpec(key, HMAC));
