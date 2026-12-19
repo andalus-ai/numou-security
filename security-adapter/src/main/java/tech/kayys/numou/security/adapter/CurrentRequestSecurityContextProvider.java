@@ -31,7 +31,7 @@ public class CurrentRequestSecurityContextProvider implements SecurityContextPro
 
     @Override
     public Optional<SecurityContext> current() {
-        final var request;
+        final tech.kayys.numou.security.application.context.SecurityContext request;
         try {
             request = current.require();
         } catch (IllegalStateException absentRequestContext) {
