@@ -43,6 +43,15 @@
 - Keep password adapters isolated from Quarkus and persistence. Do not put credential storage in the crypto adapter.
 - Treat KDF infrastructure failures separately from password mismatches; fail closed without masking outages.
 
+## Capability credentials
+- Capability credentials are not password credentials and are not Vault secrets. Use the dedicated capability-credential domain/SPI/application modules.
+- Persist only a fixed-size keyed digest, key version, tenant/resource binding, purpose, issue/expiry/revocation metadata and opaque credential ID. Never persist or log the bearer secret.
+- Bearer material must contain at least 256 bits of CSPRNG entropy and be returned only once. Store/return an opaque reference separately so durable outboxes never need the bearer token.
+- Digest computation must be keyed (HMAC-SHA-256 or stronger) with managed, versioned keys. Bind the digest to credential ID, tenant, purpose, resource type and resource ID. Keep old key versions available for validation until all credentials using them expire or are revoked.
+- Resolve must check exact tenant, purpose and resource binding, status and expiry before granting a capability. Use constant-time digest comparison and uniform invalid-credential errors.
+- Revocation must be tenant-scoped, idempotent, and serialized with credential resolution so a completed revoke prevents subsequent successful resolves.
+- Do not substitute password hashes, reversible Vault storage, JWTs, or tenant membership for opaque capability credentials.
+
 ## Implementation
 - Keep domain/application modules framework-independent; put Quarkus/CDI/HTTP integration in adapter modules.
 - Keep persistence and crypto implementations in adapter modules behind stable ports.
