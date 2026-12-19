@@ -91,6 +91,16 @@ The active Maven reactor and Security BOM contain only the supported Security an
 
 The `social-graph-adapter/` source is likewise retained as a migration artifact but excluded from the active reactor and Security BOM. Re-enable it only after a separately owned Social Graph capability publishes versioned domain/application contracts; Security must not absorb Social Graph ownership.
 
+## Opaque capability credentials
+
+The dedicated `numou-security-capability-credential-domain`, `-spi` and `-application` modules define reusable, tenant/resource/purpose-bound bearer credentials. They are distinct from password credentials and Vault secrets.
+
+The contract returns bearer material once in an opaque `credential-id.secret` form and exposes the credential ID separately as the durable reference. Persistence stores only a 32-byte keyed digest, digest key version, tenant/resource binding, purpose, issue/expiry and revocation metadata. Digest computation is an infrastructure port and must use a managed, versioned HMAC-SHA-256 key; the digest input must bind the ID, tenant, purpose and resource. Old digest keys must remain available until every credential using them has expired or been revoked.
+
+Resolution requires the exact expected tenant, purpose and resource, checks status and expiry, and compares digests in constant time. Invalid, expired, revoked and mismatched credentials return a uniform failure. Revocation is tenant-scoped and idempotent. Do not use password hashing, Vault reveal, JWTs or tenant membership as substitutes.
+
+The current milestone establishes the public domain/SPI/application contracts only. The CSPRNG/HMAC implementation, PostgreSQL persistence adapter, concurrency guarantees, key-provider integration and clean-room consumer verification are follow-up implementation gates. Hosts must not enable capability-credential flows until those adapters are available and tested.
+
 ## Password credential migration
 
 - `numou-security-password-argon2` writes new Argon2id v1.3 hashes in PHC string format. Its initial baseline is 19 MiB memory, two iterations, one lane, a 16-byte random salt and a 32-byte output.
