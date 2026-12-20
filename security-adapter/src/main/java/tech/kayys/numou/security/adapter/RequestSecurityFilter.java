@@ -26,17 +26,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Turns an authenticated token into a verified {@link SecurityContext}.
- *
- * <p>This is the fix for header-trusting tenancy: the tenant comes from the validated token; an
- * {@code X-Tenant-Id} header is only accepted if it names a tenant the principal belongs to, and a header that
- * contradicts the token is rejected with 403. Resources that still read the header (the asset resource did) become
- * safe because the request never reaches them with a mismatching value, and
- * {@code RequestContextHolder} refuses later attempts to switch tenants.
- *
- * <p>Authentication itself (401 for missing/invalid tokens) is enforced by Quarkus
- * ({@code quarkus.http.auth.permission.*}); this filter assumes {@link SecurityIdentity} is populated.
- * NOT COMPILED in the authoring sandbox.
+ * Turns an authenticated HUMAN user token into a verified request SecurityContext.
+ * Service workloads and platform actors must use their separate trusted execution
+ * boundaries; this interactive request filter never promotes a JWT claim into
+ * SERVICE or PLATFORM authority.
  */
 @Provider
 @Priority(Priorities.AUTHENTICATION + 100)
@@ -44,6 +37,7 @@ public class RequestSecurityFilter implements ContainerRequestFilter {
 
     private static final Logger LOG = Logger.getLogger(RequestSecurityFilter.class);
     public static final String TENANT_HEADER = "X-Tenant-Id";
+    private static final String PRINCIPAL_TYPE_CLAIM = "numou_principal_type";
 
     @Inject
     SecurityIdentity identity;
@@ -82,7 +76,6 @@ public class RequestSecurityFilter implements ContainerRequestFilter {
         final var resolution = TenantGuard.resolve(principal, claimedTenant, ctx.getHeaderString(TENANT_HEADER));
 
         if (resolution instanceof TenantResolution.Rejected rejected) {
-            // The reason goes to the log (with correlation id), never to the client.
             LOG.warnf("Tenant resolution rejected principal=%s reason=%s correlationId=%s",
                     principal.id(), rejected.reason(), CorrelationContext.getCorrelationId());
             ctx.abortWith(ProblemResponses.of(new Problem(403, "forbidden", "Forbidden", "You are not allowed to do that.", null)));
@@ -93,12 +86,19 @@ public class RequestSecurityFilter implements ContainerRequestFilter {
         current.set(security);
         holder.verifiedTenant(tenant.toString());
         holder.actor(principal.handle());
-        // low-cardinality-safe correlation fields for logs (ids only, no personal data)
         MDC.put("tenantId", tenant.toString());
         MDC.put("principalId", principal.id().toString());
     }
 
+    static void requireHumanPrincipalType(Object typeClaim) {
+        if (typeClaim != null && !"USER".equalsIgnoreCase(typeClaim.toString())) {
+            throw new IllegalArgumentException(
+                    "non-human principal is not accepted by the interactive request filter");
+        }
+    }
+
     private Principal principal() {
+        requireHumanPrincipalType(token.getClaim(PRINCIPAL_TYPE_CLAIM));
         final String subject = JwtClaimValues.requiredSubject(token.getSubject());
         final UUID claimedId = uuidClaim(config.security().userIdClaim());
         final UUID id = claimedId != null
@@ -113,7 +113,7 @@ public class RequestSecurityFilter implements ContainerRequestFilter {
         final Set<tech.kayys.numou.foundation.domain.tenant.TenantId> tenantIds = tenants.stream()
                 .map(tech.kayys.numou.foundation.domain.tenant.TenantId::of)
                 .collect(java.util.stream.Collectors.toSet());
-        return new Principal(PrincipalId.of(id), handle, tenantIds);
+        return Principal.human(PrincipalId.of(id), handle, tenantIds);
     }
 
     private UUID uuidClaim(String name) {

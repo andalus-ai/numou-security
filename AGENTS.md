@@ -125,3 +125,13 @@
 - Before changing Principal, audit Identity's canonical principal/service-account model, token issuance, persistence, all constructors and cross-capability consumers. Do not create a duplicate principal registry in Security.
 - Preserve human authorization compatibility with characterization tests. Explicitly test that an empty-membership HUMAN cannot obtain platform behavior.
 - See `docs/architecture/SERVICE-PRINCIPAL-SEMANTICS-AUDIT.md` before implementing principal-kind changes.
+
+
+## Explicit principal kinds and tenant resolution
+- Security Principal kind is explicit: HUMAN, SERVICE or PLATFORM. Empty tenant memberships always mean an unassigned HUMAN when using the legacy three-argument constructor; they never imply platform authority.
+- Construct platform actors only with `Principal.platform` after a separately trusted platform identity boundary. Platform kind is not an authorization grant.
+- Construct service actors only after successful `ServiceExecutionIdentityService` verification. Never treat a SERVICE tenant binding as human tenant membership.
+- The interactive `RequestSecurityFilter` accepts only USER (HUMAN) tokens. SERVICE workloads and PLATFORM actors must use separate trusted execution boundaries; never promote a caller-controlled principal-kind claim.
+- `TenantGuard` must require HUMAN membership for tenant claims/headers, reject SERVICE actors from the interactive path, and require an explicit PLATFORM actor plus verified tenant claim for platform tenant selection.
+- Identity's USER/SERVICE projection is a separate contract. Do not coerce SERVICE principal IDs to legacy `UserId` for membership lookup.
+- See `docs/architecture/PRINCIPAL-KIND-AND-TENANT-BOUNDARY.md` for migration and integration gates.
