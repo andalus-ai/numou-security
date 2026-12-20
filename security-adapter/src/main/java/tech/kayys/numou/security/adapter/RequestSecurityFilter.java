@@ -90,11 +90,15 @@ public class RequestSecurityFilter implements ContainerRequestFilter {
         MDC.put("principalId", principal.id().toString());
     }
 
-    private Principal principal() {
-        final Object typeClaim = token.getClaim(PRINCIPAL_TYPE_CLAIM);
+    static void requireHumanPrincipalType(Object typeClaim) {
         if (typeClaim != null && !"USER".equalsIgnoreCase(typeClaim.toString())) {
-            throw new IllegalArgumentException("non-human principal is not accepted by the interactive request filter");
+            throw new IllegalArgumentException(
+                    "non-human principal is not accepted by the interactive request filter");
         }
+    }
+
+    private Principal principal() {
+        requireHumanPrincipalType(token.getClaim(PRINCIPAL_TYPE_CLAIM));
         final String subject = JwtClaimValues.requiredSubject(token.getSubject());
         final UUID claimedId = uuidClaim(config.security().userIdClaim());
         final UUID id = claimedId != null
