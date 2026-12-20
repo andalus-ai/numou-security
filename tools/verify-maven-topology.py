@@ -11,6 +11,9 @@ EXPECTED = {
     "security-spi": "numou-security-spi",
     "security-application": "numou-security-application",
     "security-adapter": "numou-security-adapter",
+    "security-capability-credential-domain": "numou-security-capability-credential-domain",
+    "security-capability-credential-spi": "numou-security-capability-credential-spi",
+    "security-capability-credential-application": "numou-security-capability-credential-application",
     "security-password-bcrypt": "numou-security-password-bcrypt",
     "security-password-argon2": "numou-security-password-argon2",
     "security-credential-postgres": "numou-security-credential-postgres",
@@ -115,6 +118,12 @@ try:
         "security-application": {
             "numou-security-domain", "numou-security-spi",
             "numou-foundation-application", "numou-cache-api",
+        },
+        "security-capability-credential-domain": set(),
+        "security-capability-credential-spi": {"numou-security-capability-credential-domain"},
+        "security-capability-credential-application": {
+            "numou-security-capability-credential-domain",
+            "numou-security-capability-credential-spi",
         },
         "security-adapter": {
             "numou-security-application", "numou-foundation-adapter",
