@@ -126,7 +126,7 @@ try:
             "numou-security-capability-credential-spi",
         },
         "security-adapter": {
-            "numou-security-application", "numou-foundation-adapter",
+            "numou-security-application", "numou-security-spi", "numou-foundation-adapter",
             "numou-cache-adapter", "numou-observability-api",
             "numou-observability-application",
         },
