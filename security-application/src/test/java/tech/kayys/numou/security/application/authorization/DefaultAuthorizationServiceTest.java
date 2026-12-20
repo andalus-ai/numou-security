@@ -127,6 +127,18 @@ class DefaultAuthorizationServiceTest {
         var tenantId = TenantId.of(UUID.randomUUID());
         var principal = Principal.of(PrincipalId.of(UUID.randomUUID()), "alice", tenantId);
         var request = AccessRequest.of(principal, tenantId, ActionType.READ, "order");
+        ResourceAuthorizationPort evaluator = req ->
+                Uni.createFrom().item(AccessDecision.allow("ABAC policy allowed collection access"));
+        var authService = new DefaultAuthorizationService(
+                grantingPolicy(), evaluator, resourceType -> false);
+
+        var decision = authService.authorize(request).await().indefinitely();
+
+        assertEquals(Decision.ALLOW, decision.decision());
+        assertTrue(decision.reason().contains("ABAC policy allowed"));
+    }
+
+    @Test
     void shouldEvaluateResourcePolicyWhenRequired() {
         ResourceAuthorizationPort evaluator = request ->
                 Uni.createFrom().item(AccessDecision.deny("Order is locked"));
