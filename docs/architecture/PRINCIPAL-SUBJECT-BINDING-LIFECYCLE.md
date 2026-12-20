@@ -8,7 +8,7 @@ A binding grants no role, tenant membership, organization representation, delega
 ## Bind flow
 1. Read principal and tenant only from `CurrentPrincipalContextPort.require()`; never accept either from a request body.
 2. Require a HUMAN principal with membership in the verified tenant. This is a precondition to self-service association, not an authorization grant.
-3. Ask the Identity-owned `CanonicalSubjectBindingVerifierPort` adapter to verify subject existence, type and legitimate tenant association.
+3. Require a one-time Identity-issued binding proof, then ask the Identity-owned `CanonicalSubjectBindingVerifierPort` adapter to validate the proof, subject existence/type and legitimate tenant association. The proof must be tenant- and subject-bound, short-lived, single-use and never persisted or logged by Security.
 4. Reject verifier responses whose tenant, subject ID or type differs from the requested values.
 5. Persist through `createIfAbsent`, atomically unique on tenant/principal/subject type/subject ID.
 6. Missing context, service/platform principal, tenant mismatch or verifier failure denies/fails closed.
@@ -23,7 +23,7 @@ A binding grants no role, tenant membership, organization representation, delega
 The stable subject type codes are `person` and `organization`, aligned with the proposed Identity `CanonicalSubjectReference` contract. This Security code does not depend on that PR's artifact while it remains unpublished. Once released, boundary adapters should map the contract explicitly. Do not add Security-domain dependencies on Identity domain.
 
 ## Non-goals
-- No UUID, username, email, phone, OIDC `sub` or profile-based inference.
+- No UUID, username, email, phone, OIDC `sub` or profile-based inference. A caller cannot attach an arbitrary Person/Organization merely by knowing its UUID; Identity must issue and consume a one-time proof.
 - No mapping of Identity `UserId` or Core/Tenancy `UserRef`.
 - No implied membership, representative authority, role or resource permission.
 - No direct Security dependency on Identity implementation modules.
