@@ -47,7 +47,7 @@ class PostgresVaultAuditOutboxAdapterTest {
     @Test
     void leasePreventsSecondWorkerFromClaimingUntilExpiryAndAllowsRecoveryAfterExpiry() throws Exception {
         UUID eventId = insertEvent();
-        Instant now = Instant.parse("2026-12-16T00:00:00Z");
+        Instant now = Instant.now();
 
         var firstClaim = outbox.claimDue("worker-a", now, now.plusSeconds(30), 10)
                 .await().indefinitely();
