@@ -128,7 +128,7 @@ public final class PostgresVaultAuditOutboxAdapter implements VaultAuditOutboxPo
                 dead_lettered_at = CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE NULL END,
                 lease_owner = NULL, lease_until = NULL
             WHERE event_id = ? AND lease_owner = ? AND published_at IS NULL
-              AND dead_lettered_at IS NULL
+              AND dead_lettered_at IS NULL AND lease_until > CURRENT_TIMESTAMP
             """, statement -> {
                 statement.setTimestamp(1, Timestamp.from(nextAttemptAt));
                 statement.setString(2, boundedError);
