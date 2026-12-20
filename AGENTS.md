@@ -16,6 +16,31 @@
 - Do not log bearer tokens, passwords, session identifiers or raw identity claims.
 - Keep proxy-derived client addresses disabled unless the deployment has a trusted-proxy boundary and explicit configuration.
 
+## Verified request context
+- Cross-capability consumers must use `CurrentPrincipalContextPort` from `security-spi` to obtain the current `VerifiedPrincipalContext`.
+- The adapter implementation must read only the context established by `RequestSecurityFilter` after authentication and `TenantGuard` resolution.
+- Never reconstruct a principal from an actor label, username, JWT claim, request header, or Foundation request-context string.
+- Treat an absent context as unauthenticated/unavailable and fail closed for operations that require a principal; background work must establish its own explicit service-principal context.
+- Tenant membership is identity context, not authorization. Consumers must still authorize requested resources and actions through Security authorization contracts.
+- Do not expose bearer tokens, credentials, raw claims, or mutable request objects through the context SPI.
+
+## Authorization and resource scope
+- Tenant membership and type-level RBAC permission do not prove access to a particular resource instance.
+- Every `AccessRequest` with a nonblank `resourceId` must pass the configured `ResourceAuthorizationPort` after RBAC permits; if no resource evaluator is configured, deny.
+- Collection-level requests (blank `resourceId`) may use type-level RBAC, with optional ABAC evaluation when configured. Collection queries must independently constrain results to the verified tenant and authorized resource scope; an allow decision for a collection is not permission to return every tenant row.
+- Resource adapters must verify resource existence and tenant ownership before evaluating instance grants, and must not reveal cross-tenant existence.
+- Finance's `accounting-ledger` resource type must use instance-level policy for ledger-specific operations. Do not add ledger authorization to physical `numou-access-control`.
+- Missing or unavailable resource policy must fail closed for instance requests. Never fall back to broad RBAC.
+
+## Resource type registration and scope
+- A capability owns its resource types and must declare them through a trusted `ResourceTypeDefinitionProvider` from `security-spi`; do not hard-code another capability's resource catalog in Security.
+- Resource type identifiers are stable lower-case identifiers. Each declaration names exactly one owner capability and whether collection access requires instance/resource-scope evaluation.
+- Security builds the registry from application-wired providers at startup. Duplicate declarations are configuration errors and must fail startup; provider ordering must never choose the winning policy.
+- Providers are trusted deployment wiring only. Never accept resource-type registrations, ownership claims, or scope requirements from HTTP requests, tenants, roles, or user-controlled configuration.
+- For a registered type with `instanceScopeRequired=true`, collection-level authorization must pass through `ResourceAuthorizationPort`; if the registry or evaluator is unavailable, deny protected operations.
+- Every concrete resource instance continues to require `ResourceAuthorizationPort`, whether or not its type has been registered.
+- An unregistered type is not implicitly marked protected by the registry; legacy collection-level RBAC compatibility remains. New capabilities must register protected resource types before exposing endpoints.
+- The resource owner remains responsible for resolving resources under verified tenant scope and enforcing query predicates; Security evaluates authorization but does not own another capability's data.
 ## Authorization rules
 - Authorization adapters may derive permissions only from verified server-side execution context or an authoritative policy store; never from fields supplied by an access request body.
 - A request-scoped policy adapter must verify that the requested principal and tenant exactly match the current verified context before resolving grants.
@@ -55,6 +80,15 @@
 - Keep password adapters isolated from Quarkus and persistence. Do not put credential storage in the crypto adapter.
 - Treat KDF infrastructure failures separately from password mismatches; fail closed without masking outages.
 
+## Capability credentials
+- Capability credentials are not password credentials and are not Vault secrets. Use the dedicated capability-credential domain/SPI/application modules.
+- Persist only a fixed-size keyed digest, key version, tenant/resource binding, purpose, issue/expiry/revocation metadata and opaque credential ID. Never persist or log the bearer secret.
+- Bearer material must contain at least 256 bits of CSPRNG entropy and be returned only once. Store/return an opaque reference separately so durable outboxes never need the bearer token.
+- Digest computation must be keyed (HMAC-SHA-256 or stronger) with managed, versioned keys. Bind the digest to credential ID, tenant, purpose, resource type and resource ID. Keep old key versions available for validation until all credentials using them expire or are revoked.
+- Resolve must check exact tenant, purpose and resource binding, status and expiry before granting a capability. Use constant-time digest comparison and uniform invalid-credential errors.
+- Revocation must be tenant-scoped, idempotent, and serialized with credential resolution so a completed revoke prevents subsequent successful resolves.
+- Do not substitute password hashes, reversible Vault storage, JWTs, or tenant membership for opaque capability credentials.
+
 ## Implementation
 - Keep domain/application modules framework-independent; put Quarkus/CDI/HTTP integration in adapter modules.
 - Keep persistence and crypto implementations in adapter modules behind stable ports.
@@ -68,3 +102,13 @@
 - Run narrow tests then the Maven reactor when dependencies are available.
 - Run the repository verification workflow and clean-room consumer verification when dependencies are available.
 - Report only observed build/CI outcomes; never claim unrun checks passed.
+
+
+## Opaque capability credentials
+- Use `CapabilityCredentialPort` for non-recoverable, purpose- and resource-bound bearer capabilities; do not use password hashing or Vault reveal APIs for this purpose.
+- Build `CapabilityCredentialBinding` only from trusted persisted tenant/resource state, never request-supplied tenant or resource claims.
+- Generate at least 256 bits of CSPRNG entropy and persist only a versioned keyed HMAC digest. Never persist a raw bearer secret, plain digest or reversible ciphertext.
+- Resolution must atomically enforce tenant, purpose, resource, active status and expiry. Revocation must be idempotent and race-safe with resolution.
+- Return raw secrets only once; clear caller-owned mutable arrays and never log secrets, digests or credential-bearing URLs.
+- Keep capability credentials distinct from user/service authentication principals and recoverable Vault secrets.
+- See `docs/CAPABILITY-CREDENTIALS.md` for persistence, key rotation, abuse-control and integration requirements.

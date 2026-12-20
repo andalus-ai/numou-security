@@ -11,8 +11,9 @@ This milestone defines the framework-neutral contract for verifying an opaque wo
 - ServiceExecutionCredential: opaque credential input. Its string representation is redacted. It is passed only to the verifier and must never be logged or persisted.
 - ServiceExecutionIdentity: immutable verified identity claims: service principal ID, tenant binding, service name, issuer, audience, delegated scopes, token ID and validity interval.
 - ServiceExecutionIdentityVerifierPort: SPI trust boundary. It verifies a credential against a server-selected expected tenant and audience and returns a verified identity or fails.
+- ServiceExecutionIdentityService: application use case that calls the verifier and independently checks the exact tenant, audience, required scope and validity interval before returning an identity.
 
-The verifier must use its own trusted clock. The caller cannot provide a timestamp to weaken expiry checks.
+The verifier must use its own trusted clock. The caller cannot provide a timestamp to weaken expiry checks. The application service uses an injected trusted Clock for a second validity check.
 
 ## Mandatory verifier policy
 
