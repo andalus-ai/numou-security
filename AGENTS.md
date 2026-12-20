@@ -114,3 +114,14 @@
 - Return raw secrets only once; clear caller-owned mutable arrays and never log secrets, digests or credential-bearing URLs.
 - Keep capability credentials distinct from user/service authentication principals and recoverable Vault secrets.
 - See `docs/CAPABILITY-CREDENTIALS.md` for persistence, key rotation, abuse-control and integration requirements.
+
+
+## Principal and service-actor boundaries
+- Never infer platform authority from an empty tenant-membership set. Principal kind and authority must be explicit and established by a trusted issuer or server-side policy.
+- Keep human tenant membership distinct from a verified service/workload tenant binding. Never insert service tenant bindings into human membership collections.
+- Do not map workload scopes to human role/group strings or use a service handle, empty membership set, or token tenant claim as platform authority.
+- A verified service identity is an authenticated actor assertion, not an authorization grant. Enforce audience, tenant, delegated scope, RBAC, resource-level policy and domain ownership independently.
+- Keep human OIDC request identity mapping separate from scheduler, message-consumer and service-to-service identity mapping.
+- Before changing Principal, audit Identity's canonical principal/service-account model, token issuance, persistence, all constructors and cross-capability consumers. Do not create a duplicate principal registry in Security.
+- Preserve human authorization compatibility with characterization tests. Explicitly test that an empty-membership HUMAN cannot obtain platform behavior.
+- See `docs/architecture/SERVICE-PRINCIPAL-SEMANTICS-AUDIT.md` before implementing principal-kind changes.
