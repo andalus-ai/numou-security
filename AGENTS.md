@@ -53,6 +53,15 @@
 - Background jobs and service-to-service calls require explicit trusted execution identities and policy adapters. Never fabricate an HTTP request context or reuse request-scoped identity.
 - Keep decision evaluation, enforcement and audit guarantees explicit. Do not turn audit-sink failure into an allow decision.
 
+## Execution-context and reactive rules
+- Treat Foundation `ExecutionContext` as neutral metadata, not proof of authentication or authorization.
+- Use Security's `CurrentSecurity` only after `RequestSecurityFilter` has validated identity and resolved tenant membership.
+- Use request-scoped CDI context for reactive HTTP request state; do not use `ThreadLocal` as a substitute for Quarkus/Vert.x context propagation.
+- Never copy authenticated request identity into Foundation `CurrentExecutionContext` to cross Mutiny thread switches.
+- Never capture request-scoped identity in singleton state, detached subscriptions, arbitrary executor tasks, message payloads or scheduled jobs.
+- Security's request-to-Foundation execution-context bridge must fail closed when verified request context is absent; do not return an empty/anonymous/system context.
+- Background and service-to-service identities require a separately authenticated, bounded-lifetime service-execution issuance boundary. Never infer them from tenant headers or job/message payloads.
+
 ## Credential safety
 - Never persist or log raw passwords, encoded password hashes, bearer tokens, session identifiers or MFA secrets in application logs.
 - Use Argon2id for new password hashes. Keep BCrypt only as a legacy verification bridge while existing credentials are migrated.
