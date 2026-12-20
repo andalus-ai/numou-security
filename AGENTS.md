@@ -56,3 +56,13 @@
 - Run narrow tests then the Maven reactor when dependencies are available.
 - Run the repository verification workflow and clean-room consumer verification when dependencies are available.
 - Report only observed build/CI outcomes; never claim unrun checks passed.
+
+
+## Opaque capability credentials
+- Use `CapabilityCredentialPort` for non-recoverable, purpose- and resource-bound bearer capabilities; do not use password hashing or Vault reveal APIs for this purpose.
+- Build `CapabilityCredentialBinding` only from trusted persisted tenant/resource state, never request-supplied tenant or resource claims.
+- Generate at least 256 bits of CSPRNG entropy and persist only a versioned keyed HMAC digest. Never persist a raw bearer secret, plain digest or reversible ciphertext.
+- Resolution must atomically enforce tenant, purpose, resource, active status and expiry. Revocation must be idempotent and race-safe with resolution.
+- Return raw secrets only once; clear caller-owned mutable arrays and never log secrets, digests or credential-bearing URLs.
+- Keep capability credentials distinct from user/service authentication principals and recoverable Vault secrets.
+- See `docs/CAPABILITY-CREDENTIALS.md` for persistence, key rotation, abuse-control and integration requirements.
