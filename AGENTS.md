@@ -1,8 +1,10 @@
 # Numou Security — Agent Guidance
 
 ## Ownership boundaries
-- Identity owns canonical users, principals, profiles and organization identity.
-- Security owns credential policy/lifecycle, password hashing and verification, authentication/authorization enforcement, security policy, security audit and Vault.
+- Identity owns canonical Person and Organization subjects, profiles, contact points, addresses, and external identity references.
+- Security owns authentication principals and their lifecycle, credential policy/lifecycle, password hashing and verification, authentication/authorization enforcement, verified request and service execution identities, security policy, security audit and Vault.
+- A Security principal is not an Identity subject. Do not describe Identity as the owner of principals, credentials, authentication sessions or authorization state.
+- Cross-capability principal-to-subject association requires an explicit, versioned contract and Security-owned binding lifecycle; never infer it from UUIDs, usernames, email addresses, phone numbers or OIDC `sub`.
 - Core (andalus-ai/numu) owns tenant lifecycle, verified tenant context contracts and shared platform foundations.
 - Do not create a second user/principal identity store in this repository.
 - Credential records must be migrated behind an explicitly owned Security persistence boundary; do not silently duplicate the Identity user table or perform a destructive credential migration.
