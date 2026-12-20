@@ -8,7 +8,7 @@ import java.util.UUID;
 
 /** Identity-owned verification boundary; confirms canonical subject and tenant association, not authorization. */
 public interface CanonicalSubjectBindingVerifierPort {
-    Uni<VerifiedCanonicalSubject> verify(TenantId tenantId, UUID subjectId, String subjectType);
+    Uni<VerifiedCanonicalSubject> verify(TenantId tenantId, UUID subjectId, String subjectType, String oneTimeBindingProof);
 
     record VerifiedCanonicalSubject(TenantId tenantId, UUID subjectId, String subjectType,
             String verificationReference, Instant verifiedAt) {
