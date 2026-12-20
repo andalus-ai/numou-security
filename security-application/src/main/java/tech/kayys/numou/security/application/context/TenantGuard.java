@@ -1,28 +1,27 @@
 package tech.kayys.numou.security.application.context;
 
 import tech.kayys.numou.security.domain.authorization.Principal;
+import tech.kayys.numou.security.domain.authorization.PrincipalKind;
 
 import java.util.UUID;
 
 /**
- * Decides which tenant a request acts in.
- *
- * <p>Rules, in order:
- * <ol>
- *   <li>A tenant claim inside the validated token is authoritative. A client
- *       header naming a <em>different</em> tenant is rejected, not ignored -
- *       a mismatch is either a bug or an attack and should be visible.</li>
- *   <li>With no token claim, the header is accepted only if the principal is a
- *       member of that tenant (multi-tenant users picking a workspace).</li>
- *   <li>With neither, a principal that belongs to exactly one tenant acts in it;
- *       anything else is rejected rather than guessed.</li>
- * </ol>
+ * Resolves the tenant for an interactive HUMAN request or an explicitly
+ * trusted PLATFORM request. SERVICE actors must use the workload identity
+ * execution path and are never resolved from ordinary HTTP tenant claims.
  */
 public final class TenantGuard {
 
     private TenantGuard() { }
 
     public static TenantResolution resolve(Principal principal, UUID tokenTenantClaim, String headerTenant) {
+        if (principal == null) {
+            return new TenantResolution.Rejected("principal is missing");
+        }
+        if (principal.kind() == PrincipalKind.SERVICE) {
+            return new TenantResolution.Rejected("service identity requires verified workload execution context");
+        }
+
         final UUID header;
         try {
             header = headerTenant == null || headerTenant.isBlank() ? null : UUID.fromString(headerTenant.trim());
@@ -30,8 +29,18 @@ public final class TenantGuard {
             return new TenantResolution.Rejected("malformed tenant header");
         }
 
+        if (principal.kind() == PrincipalKind.PLATFORM) {
+            if (tokenTenantClaim == null) {
+                return new TenantResolution.Rejected("platform principal requires a verified tenant claim");
+            }
+            if (header != null && !header.equals(tokenTenantClaim)) {
+                return new TenantResolution.Rejected("tenant header does not match token tenant");
+            }
+            return new TenantResolution.Resolved(tokenTenantClaim);
+        }
+
         if (tokenTenantClaim != null) {
-            if (!principal.isMemberOf(tokenTenantClaim) && !principal.tenantIds().isEmpty()) {
+            if (!principal.isMemberOf(tokenTenantClaim)) {
                 return new TenantResolution.Rejected("token tenant claim not in principal memberships");
             }
             if (header != null && !header.equals(tokenTenantClaim)) {
