@@ -11,12 +11,18 @@ import tech.kayys.numou.security.spi.port.PolicyPort;
 import tech.kayys.numou.security.spi.port.AuthorizationServicePort;
 import tech.kayys.numou.security.spi.port.ResourceAuthorizationPort;
 import tech.kayys.numou.security.spi.port.ResourceTypeRegistryPort;
+import tech.kayys.numou.security.spi.port.ResourceAuthorizationRequirementPort;
 
 import java.util.Objects;
 
 /**
  * Evaluates tenant-scoped RBAC first. Concrete instances always require resource-level
  * authorization; registered resource types can additionally require it for collection access.
+ * Default authorization orchestration.
+ *
+ * <p>RBAC is necessary but not always sufficient. A trusted resource-policy
+ * requirement must explicitly classify a resource as RBAC-only; otherwise
+ * resource authorization is mandatory and absence of the evaluator is a denial.
  */
 @ApplicationScoped
 public class DefaultAuthorizationService implements AuthorizationService, AuthorizationServicePort {
@@ -24,11 +30,21 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
     private final PolicyPort policyPort;
     private final ResourceAuthorizationPort resourceAuthorizationPort;
     private final ResourceTypeRegistryPort resourceTypeRegistry;
+    private final ResourceAuthorizationRequirementPort requirementPort;
 
+    /**
+     * Compatibility constructor. Without an explicit requirement policy this
+     * service fails closed after RBAC permits; callers should supply the policy.
+     */
     public DefaultAuthorizationService(PolicyPort policyPort) {
         this(policyPort, (ResourceAuthorizationPort) null, null);
     }
 
+    /**
+     * Compatibility constructor. Supplying an evaluator does not implicitly
+     * make every resource require it; the trusted requirement policy still
+     * classifies each resource type.
+     */
     public DefaultAuthorizationService(
             PolicyPort policyPort,
             ResourceAuthorizationPort resourceAuthorizationPort) {
@@ -38,12 +54,17 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
     public DefaultAuthorizationService(
             PolicyPort policyPort,
             ResourceAuthorizationPort resourceAuthorizationPort,
-            ResourceTypeRegistryPort resourceTypeRegistry) {
+            ResourceAuthorizationRequirementPort requirementPort) {
         this.policyPort = Objects.requireNonNull(policyPort, "policyPort cannot be null");
         this.resourceAuthorizationPort = resourceAuthorizationPort;
-        this.resourceTypeRegistry = resourceTypeRegistry;
+        this.requirementPort = requirementPort;
     }
 
+    /**
+     * The requirement policy is a mandatory CDI dependency: a consuming
+     * application without one must fail during bean resolution/startup rather
+     * than serving requests with an implicit RBAC-only fallback.
+     */
     @Inject
     public DefaultAuthorizationService(
             PolicyPort policyPort,
@@ -92,7 +113,13 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
                     if (resourceAuthorizationPort != null) {
                         return resourceAuthorizationPort.evaluate(request);
                     }
-                    return Uni.createFrom().item(rbacDecision);
+
+                    if (resourceAuthorizationPort == null) {
+                        return Uni.createFrom().item(AccessDecision.deny(
+                                "Resource authorization is required but no evaluator is available"));
+                    }
+
+                    return resourceAuthorizationPort.evaluate(request);
                 });
     }
 }
