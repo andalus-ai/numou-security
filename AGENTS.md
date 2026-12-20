@@ -23,6 +23,24 @@
 - Treat an absent context as unauthenticated/unavailable and fail closed for operations that require a principal; background work must establish its own explicit service-principal context.
 - Tenant membership is identity context, not authorization. Consumers must still authorize requested resources and actions through Security authorization contracts.
 - Do not expose bearer tokens, credentials, raw claims, or mutable request objects through the context SPI.
+
+## Authorization and resource scope
+- Tenant membership and type-level RBAC permission do not prove access to a particular resource instance.
+- Every `AccessRequest` with a nonblank `resourceId` must pass the configured `ResourceAuthorizationPort` after RBAC permits; if no resource evaluator is configured, deny.
+- Collection-level requests (blank `resourceId`) may use type-level RBAC, with optional ABAC evaluation when configured. Collection queries must independently constrain results to the verified tenant and authorized resource scope; an allow decision for a collection is not permission to return every tenant row.
+- Resource adapters must verify resource existence and tenant ownership before evaluating instance grants, and must not reveal cross-tenant existence.
+- Finance's `accounting-ledger` resource type must use instance-level policy for ledger-specific operations. Do not add ledger authorization to physical `numou-access-control`.
+- Missing or unavailable resource policy must fail closed for instance requests. Never fall back to broad RBAC.
+
+## Resource type registration and scope
+- A capability owns its resource types and must declare them through a trusted `ResourceTypeDefinitionProvider` from `security-spi`; do not hard-code another capability's resource catalog in Security.
+- Resource type identifiers are stable lower-case identifiers. Each declaration names exactly one owner capability and whether collection access requires instance/resource-scope evaluation.
+- Security builds the registry from application-wired providers at startup. Duplicate declarations are configuration errors and must fail startup; provider ordering must never choose the winning policy.
+- Providers are trusted deployment wiring only. Never accept resource-type registrations, ownership claims, or scope requirements from HTTP requests, tenants, roles, or user-controlled configuration.
+- For a registered type with `instanceScopeRequired=true`, collection-level authorization must pass through `ResourceAuthorizationPort`; if the registry or evaluator is unavailable, deny protected operations.
+- Every concrete resource instance continues to require `ResourceAuthorizationPort`, whether or not its type has been registered.
+- An unregistered type is not implicitly marked protected by the registry; legacy collection-level RBAC compatibility remains. New capabilities must register protected resource types before exposing endpoints.
+- The resource owner remains responsible for resolving resources under verified tenant scope and enforcing query predicates; Security evaluates authorization but does not own another capability's data.
 ## Authorization rules
 - Authorization adapters may derive permissions only from verified server-side execution context or an authoritative policy store; never from fields supplied by an access request body.
 - A request-scoped policy adapter must verify that the requested principal and tenant exactly match the current verified context before resolving grants.

@@ -10,11 +10,14 @@ import tech.kayys.numou.security.domain.authorization.PermissionEvaluator;
 import tech.kayys.numou.security.spi.port.PolicyPort;
 import tech.kayys.numou.security.spi.port.AuthorizationServicePort;
 import tech.kayys.numou.security.spi.port.ResourceAuthorizationPort;
+import tech.kayys.numou.security.spi.port.ResourceTypeRegistryPort;
 import tech.kayys.numou.security.spi.port.ResourceAuthorizationRequirementPort;
 
 import java.util.Objects;
 
 /**
+ * Evaluates tenant-scoped RBAC first. Concrete instances always require resource-level
+ * authorization; registered resource types can additionally require it for collection access.
  * Default authorization orchestration.
  *
  * <p>RBAC is necessary but not always sufficient. A trusted resource-policy
@@ -26,6 +29,7 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
 
     private final PolicyPort policyPort;
     private final ResourceAuthorizationPort resourceAuthorizationPort;
+    private final ResourceTypeRegistryPort resourceTypeRegistry;
     private final ResourceAuthorizationRequirementPort requirementPort;
 
     /**
@@ -33,7 +37,7 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
      * service fails closed after RBAC permits; callers should supply the policy.
      */
     public DefaultAuthorizationService(PolicyPort policyPort) {
-        this(policyPort, null, null);
+        this(policyPort, (ResourceAuthorizationPort) null, null);
     }
 
     /**
@@ -65,15 +69,14 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
     public DefaultAuthorizationService(
             PolicyPort policyPort,
             Instance<ResourceAuthorizationPort> resourceAuthorizationInstances,
-            ResourceAuthorizationRequirementPort requirementPort) {
-        this(
-                policyPort,
-                resolve(resourceAuthorizationInstances),
-                Objects.requireNonNull(requirementPort, "requirementPort cannot be null"));
-    }
-
-    private static <T> T resolve(Instance<T> instances) {
-        return instances != null && instances.isResolvable() ? instances.get() : null;
+            Instance<ResourceTypeRegistryPort> resourceTypeRegistryInstances) {
+        this.policyPort = Objects.requireNonNull(policyPort, "policyPort cannot be null");
+        this.resourceAuthorizationPort = (resourceAuthorizationInstances != null && resourceAuthorizationInstances.isResolvable())
+                ? resourceAuthorizationInstances.get()
+                : null;
+        this.resourceTypeRegistry = (resourceTypeRegistryInstances != null && resourceTypeRegistryInstances.isResolvable())
+                ? resourceTypeRegistryInstances.get()
+                : null;
     }
 
     @Override
@@ -88,15 +91,27 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
                         return Uni.createFrom().item(rbacDecision);
                     }
 
-                    if (requirementPort == null) {
-                        return Uni.createFrom().item(AccessDecision.deny(
-                                "Resource authorization requirement policy is unavailable"));
+                    boolean concreteInstance = request.resourceId() != null && !request.resourceId().isBlank();
+                    boolean registeredCollectionRequiresScope = !concreteInstance
+                            && resourceTypeRegistry != null
+                            && resourceTypeRegistry.find(request.resourceType())
+                                    .map(definition -> definition.instanceScopeRequired())
+                                    .orElse(false);
+
+                    if (concreteInstance || registeredCollectionRequiresScope) {
+                        if (resourceAuthorizationPort == null) {
+                            return Uni.createFrom().item(AccessDecision.deny(
+                                    "Resource-level authorization is required for "
+                                            + request.resourceType()
+                                            + (concreteInstance ? " instance access" : " collection access")
+                                            + ", but no policy is configured"));
+                        }
+                        return resourceAuthorizationPort.evaluate(request);
                     }
 
-                    // Exceptions from the trusted requirement policy propagate as failed Uni:
-                    // they never become an allow decision.
-                    if (!requirementPort.isRequired(request.resourceType())) {
-                        return Uni.createFrom().item(rbacDecision);
+                    // Preserve optional ABAC evaluation for non-protected collection requests.
+                    if (resourceAuthorizationPort != null) {
+                        return resourceAuthorizationPort.evaluate(request);
                     }
 
                     if (resourceAuthorizationPort == null) {
