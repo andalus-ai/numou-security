@@ -57,6 +57,7 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
             ResourceAuthorizationRequirementPort requirementPort) {
         this.policyPort = Objects.requireNonNull(policyPort, "policyPort cannot be null");
         this.resourceAuthorizationPort = resourceAuthorizationPort;
+        this.resourceTypeRegistry = null;
         this.requirementPort = requirementPort;
     }
 
@@ -69,13 +70,17 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
     public DefaultAuthorizationService(
             PolicyPort policyPort,
             Instance<ResourceAuthorizationPort> resourceAuthorizationInstances,
-            Instance<ResourceTypeRegistryPort> resourceTypeRegistryInstances) {
+            Instance<ResourceTypeRegistryPort> resourceTypeRegistryInstances,
+            Instance<ResourceAuthorizationRequirementPort> requirementInstances) {
         this.policyPort = Objects.requireNonNull(policyPort, "policyPort cannot be null");
         this.resourceAuthorizationPort = (resourceAuthorizationInstances != null && resourceAuthorizationInstances.isResolvable())
                 ? resourceAuthorizationInstances.get()
                 : null;
         this.resourceTypeRegistry = (resourceTypeRegistryInstances != null && resourceTypeRegistryInstances.isResolvable())
                 ? resourceTypeRegistryInstances.get()
+                : null;
+        this.requirementPort = (requirementInstances != null && requirementInstances.isResolvable())
+                ? requirementInstances.get()
                 : null;
     }
 
@@ -97,8 +102,11 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
                             && resourceTypeRegistry.find(request.resourceType())
                                     .map(definition -> definition.instanceScopeRequired())
                                     .orElse(false);
+                    boolean policyRequiresScope = !concreteInstance
+                            && requirementPort != null
+                            && requirementPort.isRequired(request.resourceType());
 
-                    if (concreteInstance || registeredCollectionRequiresScope) {
+                    if (concreteInstance || registeredCollectionRequiresScope || policyRequiresScope) {
                         if (resourceAuthorizationPort == null) {
                             return Uni.createFrom().item(AccessDecision.deny(
                                     "Resource-level authorization is required for "
