@@ -37,7 +37,7 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
      * service fails closed after RBAC permits; callers should supply the policy.
      */
     public DefaultAuthorizationService(PolicyPort policyPort) {
-        this(policyPort, (ResourceAuthorizationPort) null, null);
+        this(policyPort, (ResourceAuthorizationPort) null, (ResourceAuthorizationRequirementPort) null);
     }
 
     /**
@@ -48,7 +48,7 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
     public DefaultAuthorizationService(
             PolicyPort policyPort,
             ResourceAuthorizationPort resourceAuthorizationPort) {
-        this(policyPort, resourceAuthorizationPort, null);
+        this(policyPort, resourceAuthorizationPort, (ResourceAuthorizationRequirementPort) null);
     }
 
     public DefaultAuthorizationService(
@@ -59,6 +59,20 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
         this.resourceAuthorizationPort = resourceAuthorizationPort;
         this.resourceTypeRegistry = null;
         this.requirementPort = requirementPort;
+    }
+
+    /**
+     * Explicit test/application wiring for a trusted resource-type registry.
+     * The registry is not a replacement for the resource authorization evaluator.
+     */
+    public DefaultAuthorizationService(
+            PolicyPort policyPort,
+            ResourceAuthorizationPort resourceAuthorizationPort,
+            ResourceTypeRegistryPort resourceTypeRegistry) {
+        this.policyPort = Objects.requireNonNull(policyPort, "policyPort cannot be null");
+        this.resourceAuthorizationPort = resourceAuthorizationPort;
+        this.resourceTypeRegistry = resourceTypeRegistry;
+        this.requirementPort = null;
     }
 
     /**
