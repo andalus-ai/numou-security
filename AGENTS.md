@@ -135,3 +135,15 @@
 - `TenantGuard` must require HUMAN membership for tenant claims/headers, reject SERVICE actors from the interactive path, and require an explicit PLATFORM actor plus verified tenant claim for platform tenant selection.
 - Identity's USER/SERVICE projection is a separate contract. Do not coerce SERVICE principal IDs to legacy `UserId` for membership lookup.
 - See `docs/architecture/PRINCIPAL-KIND-AND-TENANT-BOUNDARY.md` for migration and integration gates.
+
+
+## Principal-to-subject binding lifecycle
+- Security owns the principal-to-canonical-subject association; Identity remains authoritative for Person/Organization existence and subject proof issuance/consumption.
+- A binding is association metadata only. It grants no tenant membership, organization representation, role, delegated authority or resource access.
+- Create bindings only from `CurrentPrincipalContextPort.require()`; never accept principal or tenant IDs from request payloads.
+- Self-service binding requires a verified HUMAN principal in the already verified tenant and a one-time Identity-issued proof bound to the exact tenant, subject ID and subject type.
+- The Identity verifier must consume the proof atomically, enforce expiry and single-use, and return the verified tenant/subject/type. Missing, mismatched, expired, replayed or unavailable proof verification fails closed.
+- Never attach a subject merely because the caller knows its UUID. Do not infer bindings from UUID equality, usernames, email, phone, OIDC `sub`, or profile similarity.
+- Persist only proof reference/verification evidence; never persist or log the raw one-time proof.
+- Binding persistence must enforce tenant-scoped exact-tuple idempotency and optimistic versioned revocation. Audit/outbox records must be transactional with persistence.
+- See `docs/architecture/PRINCIPAL-SUBJECT-BINDING-LIFECYCLE.md`.
