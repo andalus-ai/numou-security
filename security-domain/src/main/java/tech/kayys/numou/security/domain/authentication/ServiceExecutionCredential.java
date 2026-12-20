@@ -2,7 +2,10 @@ package tech.kayys.numou.security.domain.authentication;
 
 import java.util.Objects;
 
-/** Opaque credential presented to the trusted workload-identity verifier. */
+/**
+ * Opaque credential presented to the trusted workload-identity verifier.
+ * The value is intentionally not interpreted by the domain model.
+ */
 public final class ServiceExecutionCredential {
     private final String value;
 

@@ -15,14 +15,15 @@ import java.util.UUID;
  * maximum credential lifetime. They must use their own trusted Clock; callers
  * cannot supply a time that weakens expiry checks.
  *
- * <p>expectedTenantId and expectedAudience must come from trusted server-side
- * execution configuration or authenticated transport context. They must never
- * be copied from an untrusted job payload or message header. Invalid
- * credentials, policy failures and infrastructure failures must fail the Uni;
- * they must never return a partially trusted identity.
+ * <p>{@code expectedTenantId} and {@code expectedAudience} must come from
+ * trusted server-side execution configuration or authenticated transport
+ * context. They must never be copied from an untrusted job payload or message
+ * header. Invalid credentials, policy failures and infrastructure failures
+ * must fail the Uni; they must never return a partially trusted identity.
  *
  * <p>Verification authenticates a workload identity only. Callers must still
- * apply Security authorization and resource ownership policies for each action.
+ * apply Security authorization and resource ownership policies for each
+ * requested action.
  */
 public interface ServiceExecutionIdentityVerifierPort {
 
