@@ -1,63 +1,46 @@
 # Opaque Capability Credentials
 
-## Purpose
+## Ownership and use cases
 
-Capability credentials are short-lived bearer secrets that grant a narrowly scoped operation without creating a tenant membership or general user principal. Examples include survey respondent grants, invitation links and one-time workflow capabilities.
+This capability issues opaque bearer credentials for narrowly scoped operations such as public survey respondent sessions, password-reset flows, upload grants and time-limited delegated actions. It is not a replacement for authenticated user/service principals, OAuth/OIDC access tokens, password credentials or Vault secrets.
 
-This contract is separate from password credentials and Vault secrets:
+A capability credential is a delegated grant, not a tenant membership or general-purpose principal. The consuming capability remains responsible for checking its domain state (for Survey, the parent distribution link, publication version, grant scopes, quota and session state).
 
-- Password credentials authenticate a user or service principal.
-- Vault secrets are recoverable values encrypted for authorized reveal.
-- Capability credentials are non-recoverable bearer secrets; Security stores only a keyed digest.
+## Token and persistence model
 
-## Contract
+- The public token form is `<credential-id>.<secret>`; the UUID reference is an index, not a secret.
+- The secret is exactly 32 bytes from a CSPRNG, encoded as unpadded base64url (43 characters).
+- Return the bearer token once. The caller must deliver it over a protected channel and must never log or persist it in application records, events, analytics or URLs.
+- Persist only the credential ID, tenant ID, resource type/ID, namespaced purpose, 32-byte keyed digest, digest-key version, issue/expiry timestamps and optional revocation timestamp.
+- The digest is HMAC-SHA-256 (or stronger) using a managed key. Bind the digest input to the credential ID, tenant, purpose, resource type and resource ID as well as the secret. Use an unambiguous, versioned canonical encoding; do not concatenate ambiguous user strings without length-prefixing or a canonical serializer.
+- Never store the raw token, raw secret, or HMAC key. Do not use password KDFs for random high-entropy tokens.
 
-The domain types and `CapabilityCredentialPort` define the shared boundary:
+## Resolution and revocation
 
-- `CapabilityCredentialBinding` binds a credential to tenant, purpose, resource type, resource id and expiry.
-- `CapabilityCredentialReference` is an internal opaque identifier and is never accepted as proof of possession.
-- `IssuedCapabilityCredential` returns the raw secret once, defensively copies it and redacts it from `toString()`.
-- `issue` must use a CSPRNG with at least 256 bits of entropy.
-- `resolve` must verify digest, tenant, purpose, resource type, resource id, active state and expiry as one security decision.
-- `revoke` is idempotent and scoped by tenant, purpose and reference.
+1. Parse the bounded token shape and extract the opaque credential ID and secret.
+2. Fetch metadata by both trusted tenant ID and credential ID.
+3. Require exact expected tenant/resource/purpose binding, active status and unexpired lifetime.
+4. Recompute the digest using the row's stored key version and compare in constant time.
+5. Perform a final repository `confirmUsable` operation that serializes with revoke. This is the resolution linearization point: a resolve linearized before revoke may complete; after revoke commits, later resolves must fail.
+6. Return only the opaque reference and validated metadata, never the bearer secret.
 
-The raw secret is a minimum of 43 characters to accommodate an unpadded base64url encoding of 32 random bytes. The caller must clear mutable secret arrays after delivery or resolution.
+Invalid, expired, revoked, unknown, wrong-purpose, wrong-resource and wrong-tenant tokens produce the same public failure. Internal diagnostics must not reveal which check failed.
 
-## Persistence and cryptography requirements
+Revocation is tenant-scoped and idempotent. The repository must serialize it with `confirmUsable`; PostgreSQL implementations should lock the same row and use a consistent lock order. The outbox stores only the opaque credential reference and purpose, never the presented token.
 
-A production adapter must:
+## Key rotation
 
-1. Generate 32 or more random bytes using the platform CSPRNG.
-2. Encode the secret using an unambiguous URL-safe representation.
-3. Persist only a keyed HMAC digest, never a plain hash or reversible ciphertext.
-4. Store a digest key version and support a bounded overlap during key rotation.
-5. Enforce unique digest identity and tenant/purpose/resource binding.
-6. Make resolve-versus-revoke race-safe; a credential revoked before the resolution linearization point must not resolve.
-7. Apply expiry and revocation checks in the same authoritative persistence operation.
-8. Make revocation idempotent and safe across retries.
-9. Avoid logging raw secrets, presented credentials, digests or full credential-bearing URLs.
-10. Apply rate limits and abuse controls at the edge and credential resolution boundary.
+Each record stores the digest key version used at issuance. Resolution recomputes with that exact retained key version. New credentials use the active version. Retain old verification keys until every credential issued under them has expired or been revoked, then retire them through the managed key provider's rotation process. Never silently fall back to an unversioned key or accept a digest produced by an unknown key.
 
-Key material must come from the deployment's managed secret/key provider. Do not reuse Vault's recoverable-secret storage as the bearer-token lookup table.
+## Current milestone status
 
-## Integration guidance
+M2.17 introduces the domain, SPI and application modules and their contracts. The application service enforces bounded token syntax, one-time token return, purpose/resource binding, expiry policy, digest verification, constant-time comparison, and a final atomic lifecycle check.
 
-Consuming capabilities must create bindings from trusted server-side state. A client may present a bearer secret but must not choose or override its tenant, purpose, resource or expiry. The consumer should persist only the returned reference.
+Not yet implemented in this milestone:
+- CSPRNG and managed HMAC key-provider adapters.
+- PostgreSQL repository, schema migration, tenant-scoped constraints and transactional row-lock semantics.
+- Quarkus CDI/runtime wiring and metrics.
+- Integration tests against PostgreSQL, key rotation infrastructure and clean-room published-artifact verification.
+- Survey's concrete `CredentialMaterialPort` adapter.
 
-For Numou Survey, the intended mapping is:
-
-- purpose: `SURVEY_RESPONDENT_GRANT` or `SURVEY_DISTRIBUTION_LINK`;
-- resource type: `SURVEY_RESPONDENT_GRANT` or `SURVEY_DISTRIBUTION_LINK`;
-- resource id: the persisted grant/link identifier;
-- tenant: the tenant loaded from the persisted grant/link;
-- expiry: no later than the grant/link expiry.
-
-Survey's existing `CredentialMaterialPort` remains an application-specific adapter boundary until a concrete Security adapter is implemented and wired. No Survey runtime should claim shared credential issuance or revocation is active merely because this SPI exists.
-
-## Delivery sequence
-
-1. Domain and SPI contract (this change).
-2. PostgreSQL keyed-digest adapter, key-version rotation and concurrency tests.
-3. Quarkus/CDI wiring and rate-limit integration.
-4. Survey adapter implementing its `CredentialMaterialPort` using this shared port.
-5. Cross-repository integration tests for issuance, resolution, expiry, parent revocation and retry-safe revocation.
+Therefore these contracts are not yet a production-ready credential provider. Do not enable Survey respondent endpoints or any other capability-credential consumer until the adapters and integration tests are complete.
