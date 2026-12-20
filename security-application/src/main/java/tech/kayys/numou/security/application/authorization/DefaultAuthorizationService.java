@@ -10,41 +10,70 @@ import tech.kayys.numou.security.domain.authorization.PermissionEvaluator;
 import tech.kayys.numou.security.spi.port.PolicyPort;
 import tech.kayys.numou.security.spi.port.AuthorizationServicePort;
 import tech.kayys.numou.security.spi.port.ResourceAuthorizationPort;
+import tech.kayys.numou.security.spi.port.ResourceAuthorizationRequirementPort;
 
 import java.util.Objects;
 
 /**
- * Default implementation of {@link AuthorizationService} (security02.md §P3-06).
+ * Default authorization orchestration.
  *
- * <p>Evaluates role-based permissions via {@link PolicyPort} and {@link PermissionEvaluator}.
- * If RBAC permits and a {@link ResourceAuthorizationPort} is configured, further evaluates
- * fine-grained ABAC/resource policy.
+ * <p>RBAC is necessary but not always sufficient. A trusted resource-policy
+ * requirement must explicitly classify a resource as RBAC-only; otherwise
+ * resource authorization is mandatory and absence of the evaluator is a denial.
  */
 @ApplicationScoped
 public class DefaultAuthorizationService implements AuthorizationService, AuthorizationServicePort {
 
     private final PolicyPort policyPort;
     private final ResourceAuthorizationPort resourceAuthorizationPort;
+    private final ResourceAuthorizationRequirementPort requirementPort;
 
+    /**
+     * Compatibility constructor. Without an explicit requirement policy this
+     * service fails closed after RBAC permits; callers should supply the policy.
+     */
     public DefaultAuthorizationService(PolicyPort policyPort) {
-        this(policyPort, (ResourceAuthorizationPort) null);
+        this(policyPort, null, null);
     }
 
+    /**
+     * Compatibility constructor. Supplying an evaluator does not implicitly
+     * make every resource require it; the trusted requirement policy still
+     * classifies each resource type.
+     */
     public DefaultAuthorizationService(
             PolicyPort policyPort,
             ResourceAuthorizationPort resourceAuthorizationPort) {
-        this.policyPort = Objects.requireNonNull(policyPort, "policyPort cannot be null");
-        this.resourceAuthorizationPort = resourceAuthorizationPort;
+        this(policyPort, resourceAuthorizationPort, null);
     }
 
+    public DefaultAuthorizationService(
+            PolicyPort policyPort,
+            ResourceAuthorizationPort resourceAuthorizationPort,
+            ResourceAuthorizationRequirementPort requirementPort) {
+        this.policyPort = Objects.requireNonNull(policyPort, "policyPort cannot be null");
+        this.resourceAuthorizationPort = resourceAuthorizationPort;
+        this.requirementPort = requirementPort;
+    }
+
+    /**
+     * The requirement policy is a mandatory CDI dependency: a consuming
+     * application without one must fail during bean resolution/startup rather
+     * than serving requests with an implicit RBAC-only fallback.
+     */
     @Inject
     public DefaultAuthorizationService(
             PolicyPort policyPort,
-            Instance<ResourceAuthorizationPort> resourceAuthorizationInstances) {
-        this.policyPort = Objects.requireNonNull(policyPort, "policyPort cannot be null");
-        this.resourceAuthorizationPort = (resourceAuthorizationInstances != null && resourceAuthorizationInstances.isResolvable())
-                ? resourceAuthorizationInstances.get()
-                : null;
+            Instance<ResourceAuthorizationPort> resourceAuthorizationInstances,
+            ResourceAuthorizationRequirementPort requirementPort) {
+        this(
+                policyPort,
+                resolve(resourceAuthorizationInstances),
+                Objects.requireNonNull(requirementPort, "requirementPort cannot be null"));
+    }
+
+    private static <T> T resolve(Instance<T> instances) {
+        return instances != null && instances.isResolvable() ? instances.get() : null;
     }
 
     @Override
@@ -58,10 +87,24 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
                     if (!rbacDecision.allowed()) {
                         return Uni.createFrom().item(rbacDecision);
                     }
-                    if (resourceAuthorizationPort != null) {
-                        return resourceAuthorizationPort.evaluate(request);
+
+                    if (requirementPort == null) {
+                        return Uni.createFrom().item(AccessDecision.deny(
+                                "Resource authorization requirement policy is unavailable"));
                     }
-                    return Uni.createFrom().item(rbacDecision);
+
+                    // Exceptions from the trusted requirement policy propagate as failed Uni:
+                    // they never become an allow decision.
+                    if (!requirementPort.isRequired(request.resourceType())) {
+                        return Uni.createFrom().item(rbacDecision);
+                    }
+
+                    if (resourceAuthorizationPort == null) {
+                        return Uni.createFrom().item(AccessDecision.deny(
+                                "Resource authorization is required but no evaluator is available"));
+                    }
+
+                    return resourceAuthorizationPort.evaluate(request);
                 });
     }
 }
