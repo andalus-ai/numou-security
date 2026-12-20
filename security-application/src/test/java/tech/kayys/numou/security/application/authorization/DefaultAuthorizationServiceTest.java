@@ -13,7 +13,9 @@ import tech.kayys.numou.security.domain.valueobject.Decision;
 import tech.kayys.numou.security.spi.port.PolicyPort;
 import tech.kayys.numou.security.spi.port.AuthorizationServicePort;
 import tech.kayys.numou.security.spi.port.ResourceAuthorizationPort;
+import tech.kayys.numou.security.spi.authorization.ResourceTypeDefinition;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -72,6 +74,59 @@ class DefaultAuthorizationServiceTest {
     }
 
     @Test
+    void shouldRequireResourcePolicyForConcreteInstanceEvenWhenRbacAllows() {
+        var tenantId = TenantId.of(UUID.randomUUID());
+        var principal = Principal.of(PrincipalId.of(UUID.randomUUID()), "alice", tenantId);
+        var request = new AccessRequest(principal, tenantId, ActionType.READ, "accounting-ledger", "ledger-42", "");
+
+        PolicyPort policyPort = (p, t) -> Uni.createFrom().item(Set.of(Permission.of("accounting-ledger", "read")));
+        var authService = new DefaultAuthorizationService(policyPort);
+
+        var decision = authService.authorize(request).await().indefinitely();
+
+        assertEquals(Decision.DENY, decision.decision());
+        assertTrue(decision.reason().contains("Resource-level authorization is required"));
+    }
+
+    @Test
+    void shouldAllowInstanceOnlyWhenResourcePolicyAllows() {
+        var tenantId = TenantId.of(UUID.randomUUID());
+        var principal = Principal.of(PrincipalId.of(UUID.randomUUID()), "alice", tenantId);
+        var request = new AccessRequest(principal, tenantId, ActionType.READ, "accounting-ledger", "ledger-42", "");
+
+        PolicyPort policyPort = (p, t) -> Uni.createFrom().item(Set.of(Permission.of("accounting-ledger", "read")));
+        ResourceAuthorizationPort resourcePolicy = req -> {
+            assertEquals("ledger-42", req.resourceId());
+            return Uni.createFrom().item(AccessDecision.allow("Principal is assigned to this ledger"));
+        };
+        var authService = new DefaultAuthorizationService(policyPort, resourcePolicy);
+
+        var decision = authService.authorize(request).await().indefinitely();
+
+        assertEquals(Decision.ALLOW, decision.decision());
+    }
+
+    @Test
+    void shouldDenyInstanceWhenResourcePolicyDenies() {
+        var tenantId = TenantId.of(UUID.randomUUID());
+        var principal = Principal.of(PrincipalId.of(UUID.randomUUID()), "alice", tenantId);
+        var request = new AccessRequest(principal, tenantId, ActionType.READ, "accounting-ledger", "ledger-42", "");
+
+        PolicyPort policyPort = (p, t) -> Uni.createFrom().item(Set.of(Permission.of("accounting-ledger", "read")));
+        ResourceAuthorizationPort resourcePolicy = req -> Uni.createFrom().item(AccessDecision.deny("Ledger assignment missing"));
+        var authService = new DefaultAuthorizationService(policyPort, resourcePolicy);
+
+        var decision = authService.authorize(request).await().indefinitely();
+
+        assertEquals(Decision.DENY, decision.decision());
+        assertTrue(decision.reason().contains("Ledger assignment missing"));
+    }
+
+    @Test
+    void shouldEvaluateAbacWhenRbacAllows() {
+        var tenantId = TenantId.of(UUID.randomUUID());
+        var principal = Principal.of(PrincipalId.of(UUID.randomUUID()), "alice", tenantId);
+        var request = AccessRequest.of(principal, tenantId, ActionType.READ, "order");
     void shouldEvaluateResourcePolicyWhenRequired() {
         ResourceAuthorizationPort evaluator = request ->
                 Uni.createFrom().item(AccessDecision.deny("Order is locked"));
@@ -138,4 +193,54 @@ class DefaultAuthorizationServiceTest {
         assertThrows(IllegalStateException.class,
                 () -> authService.authorize(readRequest()).await().indefinitely());
     }
+
+    @Test
+    void registeredResourceTypeRequiresScopePolicyForCollectionAccess() {
+        var tenantId = TenantId.of(UUID.randomUUID());
+        var principal = Principal.of(PrincipalId.of(UUID.randomUUID()), "alice", tenantId);
+        var request = AccessRequest.of(principal, tenantId, ActionType.READ, "accounting-ledger");
+        PolicyPort policyPort = (p, t) -> Uni.createFrom().item(Set.of(Permission.of("accounting-ledger", "read")));
+        var registry = new ResourceTypeRegistry(List.of(
+                () -> List.of(new ResourceTypeDefinition("accounting-ledger", "finance", true))));
+        var service = new DefaultAuthorizationService(policyPort, (ResourceAuthorizationPort) null, registry);
+
+        var decision = service.authorize(request).await().indefinitely();
+
+        assertEquals(Decision.DENY, decision.decision());
+        assertTrue(decision.reason().contains("collection access"));
+    }
+
+    @Test
+    void registeredResourceTypeCollectionIsAllowedOnlyByResourcePolicy() {
+        var tenantId = TenantId.of(UUID.randomUUID());
+        var principal = Principal.of(PrincipalId.of(UUID.randomUUID()), "alice", tenantId);
+        var request = AccessRequest.of(principal, tenantId, ActionType.READ, "accounting-ledger");
+        PolicyPort policyPort = (p, t) -> Uni.createFrom().item(Set.of(Permission.of("accounting-ledger", "read")));
+        var registry = new ResourceTypeRegistry(List.of(
+                () -> List.of(new ResourceTypeDefinition("accounting-ledger", "finance", true))));
+        ResourceAuthorizationPort resourcePolicy = req -> {
+            assertEquals("", req.resourceId());
+            return Uni.createFrom().item(AccessDecision.allow("Authorized ledger collection scope"));
+        };
+        var service = new DefaultAuthorizationService(policyPort, resourcePolicy, registry);
+
+        var decision = service.authorize(request).await().indefinitely();
+
+        assertEquals(Decision.ALLOW, decision.decision());
+    }
+
+    @Test
+    void unregisteredCollectionRetainsTypeLevelRbacCompatibility() {
+        var tenantId = TenantId.of(UUID.randomUUID());
+        var principal = Principal.of(PrincipalId.of(UUID.randomUUID()), "alice", tenantId);
+        var request = AccessRequest.of(principal, tenantId, ActionType.READ, "legacy-order");
+        PolicyPort policyPort = (p, t) -> Uni.createFrom().item(Set.of(Permission.of("legacy-order", "read")));
+        var registry = new ResourceTypeRegistry(List.of());
+
+        var decision = new DefaultAuthorizationService(policyPort, (ResourceAuthorizationPort) null, registry)
+                .authorize(request).await().indefinitely();
+
+        assertEquals(Decision.ALLOW, decision.decision());
+    }
+
 }

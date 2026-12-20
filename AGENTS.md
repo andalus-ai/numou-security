@@ -3,19 +3,44 @@
 ## Ownership boundaries
 - Identity owns canonical users, principals, profiles and organization identity.
 - Security owns credential policy/lifecycle, password hashing and verification, authentication/authorization enforcement, security policy, security audit and Vault.
-- Core (`andalus-ai/numu`) owns tenant lifecycle, verified tenant context contracts and shared platform foundations.
+- Core (andalus-ai/numu) owns tenant lifecycle, verified tenant context contracts and shared platform foundations.
 - Do not create a second user/principal identity store in this repository.
 - Credential records must be migrated behind an explicitly owned Security persistence boundary; do not silently duplicate the Identity user table or perform a destructive credential migration.
 - Tenant membership is not an application role. Never infer business permissions from tenant membership.
 
 ## Authentication rules
-- The Quarkus OIDC layer must validate token signatures, issuer, audience, expiry and not-before constraints before `RequestSecurityFilter` runs.
+- The Quarkus OIDC layer must validate token signatures, issuer, audience, expiry and not-before constraints before RequestSecurityFilter runs.
 - Treat identity-bearing claims as untrusted input even after token signature validation: require a nonblank subject and reject malformed configured UUID and tenant-membership claims.
 - Never convert malformed identity claims into absent claims or silently discard malformed tenant memberships.
-- Never trust a tenant header as proof of membership. Resolve tenant context through `TenantGuard` and fail closed.
+- Never trust a tenant header as proof of membership. Resolve tenant context through TenantGuard and fail closed.
 - Do not log bearer tokens, passwords, session identifiers or raw identity claims.
 - Keep proxy-derived client addresses disabled unless the deployment has a trusted-proxy boundary and explicit configuration.
 
+## Verified request context
+- Cross-capability consumers must use `CurrentPrincipalContextPort` from `security-spi` to obtain the current `VerifiedPrincipalContext`.
+- The adapter implementation must read only the context established by `RequestSecurityFilter` after authentication and `TenantGuard` resolution.
+- Never reconstruct a principal from an actor label, username, JWT claim, request header, or Foundation request-context string.
+- Treat an absent context as unauthenticated/unavailable and fail closed for operations that require a principal; background work must establish its own explicit service-principal context.
+- Tenant membership is identity context, not authorization. Consumers must still authorize requested resources and actions through Security authorization contracts.
+- Do not expose bearer tokens, credentials, raw claims, or mutable request objects through the context SPI.
+
+## Authorization and resource scope
+- Tenant membership and type-level RBAC permission do not prove access to a particular resource instance.
+- Every `AccessRequest` with a nonblank `resourceId` must pass the configured `ResourceAuthorizationPort` after RBAC permits; if no resource evaluator is configured, deny.
+- Collection-level requests (blank `resourceId`) may use type-level RBAC, with optional ABAC evaluation when configured. Collection queries must independently constrain results to the verified tenant and authorized resource scope; an allow decision for a collection is not permission to return every tenant row.
+- Resource adapters must verify resource existence and tenant ownership before evaluating instance grants, and must not reveal cross-tenant existence.
+- Finance's `accounting-ledger` resource type must use instance-level policy for ledger-specific operations. Do not add ledger authorization to physical `numou-access-control`.
+- Missing or unavailable resource policy must fail closed for instance requests. Never fall back to broad RBAC.
+
+## Resource type registration and scope
+- A capability owns its resource types and must declare them through a trusted `ResourceTypeDefinitionProvider` from `security-spi`; do not hard-code another capability's resource catalog in Security.
+- Resource type identifiers are stable lower-case identifiers. Each declaration names exactly one owner capability and whether collection access requires instance/resource-scope evaluation.
+- Security builds the registry from application-wired providers at startup. Duplicate declarations are configuration errors and must fail startup; provider ordering must never choose the winning policy.
+- Providers are trusted deployment wiring only. Never accept resource-type registrations, ownership claims, or scope requirements from HTTP requests, tenants, roles, or user-controlled configuration.
+- For a registered type with `instanceScopeRequired=true`, collection-level authorization must pass through `ResourceAuthorizationPort`; if the registry or evaluator is unavailable, deny protected operations.
+- Every concrete resource instance continues to require `ResourceAuthorizationPort`, whether or not its type has been registered.
+- An unregistered type is not implicitly marked protected by the registry; legacy collection-level RBAC compatibility remains. New capabilities must register protected resource types before exposing endpoints.
+- The resource owner remains responsible for resolving resources under verified tenant scope and enforcing query predicates; Security evaluates authorization but does not own another capability's data.
 ## Authorization rules
 - Authorization adapters may derive permissions only from verified server-side execution context or an authoritative policy store; never from fields supplied by an access request body.
 - A request-scoped policy adapter must verify that the requested principal and tenant exactly match the current verified context before resolving grants.
@@ -25,8 +50,20 @@
 - A resource type is RBAC-only only when a trusted server-side requirement policy explicitly classifies it as such. Unknown resource types must require resource authorization.
 - Company, ledger, fiscal-period and other ownership-sensitive resources must require resource authorization and deny when either the requirement policy or evaluator is unavailable.
 - A failed requirement-policy lookup or resource evaluator must never be converted into an allow decision.
-- Background jobs and service-to-service calls require explicit trusted execution identities and policy adapters. Never fabricate an HTTP request context or reuse request-scoped identity.
 - Keep decision evaluation, enforcement and audit guarantees explicit. Do not turn audit-sink failure into an allow decision.
+
+## Execution-context and reactive rules
+- Treat Foundation ExecutionContext as neutral metadata, not proof of authentication or authorization.
+- Use Security CurrentSecurity only after RequestSecurityFilter has validated identity and resolved tenant membership.
+- Use request-scoped CDI context for reactive HTTP request state; do not use ThreadLocal as a substitute for Quarkus/Vert.x context propagation.
+- Never copy authenticated request identity into Foundation CurrentExecutionContext to cross Mutiny thread switches.
+- Never capture request-scoped identity in singleton state, detached subscriptions, arbitrary executor tasks, message payloads or scheduled jobs.
+- Security's request-to-Foundation execution-context bridge must fail closed when verified request context is absent; do not return an empty/anonymous/system context.
+- Background and service-to-service execution must use ServiceExecutionIdentityVerifierPort with an opaque credential and trusted server-selected tenant/audience. The verifier owns its clock and must validate issuer, signature/proof, audience, tenant binding, not-before, expiry, token revocation and bounded maximum lifetime.
+- Never derive service identity or trusted tenant/audience from message headers, job payloads or arbitrary request fields.
+- A verified service identity is not a resource authorization decision. Apply normal Security and domain ownership policies after verification.
+- Do not map service identities into the current Principal model until service-principal semantics are explicit; an empty tenant-membership set currently has platform-principal meaning.
+- Vault's VaultWorkloadIdentity is Vault-specific and must not be reused as the general workload identity contract.
 
 ## Credential safety
 - Never persist or log raw passwords, encoded password hashes, bearer tokens, session identifiers or MFA secrets in application logs.
@@ -34,7 +71,7 @@
 - Preserve legacy hash compatibility during migration; never assume all existing hashes use one algorithm or parameter set.
 - Do not bulk-rehash without the user's password or force resets as a migration shortcut.
 - Rehash only after successful verification and persist the replacement atomically at the authoritative credential store.
-- Use `PasswordCredentialStorePort.replaceHashIfVersion` with the version read during verification; treat false as a concurrent update and never retry with a stale password hash.
+- Use PasswordCredentialStorePort.replaceHashIfVersion with the version read during verification; treat false as a concurrent update and never retry with a stale password hash.
 - Credential persistence adapters must join the caller active UnitOfWork/session transaction; do not open a second transaction for user-plus-credential registration.
 - Keep encoded KDF parameters bounded before verification; never trust cost parameters read from persisted hashes.
 - Run memory-hard KDF work on a bounded worker pool, never a reactive event loop; cap concurrent derivations and apply rate limiting before password verification.
@@ -42,6 +79,15 @@
 - Callers own mutable password arrays and should clear them in a finally block. Use provider APIs that accept char[] where possible and document intermediate copies.
 - Keep password adapters isolated from Quarkus and persistence. Do not put credential storage in the crypto adapter.
 - Treat KDF infrastructure failures separately from password mismatches; fail closed without masking outages.
+
+## Capability credentials
+- Capability credentials are not password credentials and are not Vault secrets. Use the dedicated capability-credential domain/SPI/application modules.
+- Persist only a fixed-size keyed digest, key version, tenant/resource binding, purpose, issue/expiry/revocation metadata and opaque credential ID. Never persist or log the bearer secret.
+- Bearer material must contain at least 256 bits of CSPRNG entropy and be returned only once. Store/return an opaque reference separately so durable outboxes never need the bearer token.
+- Digest computation must be keyed (HMAC-SHA-256 or stronger) with managed, versioned keys. Bind the digest to credential ID, tenant, purpose, resource type and resource ID. Keep old key versions available for validation until all credentials using them expire or are revoked.
+- Resolve must check exact tenant, purpose and resource binding, status and expiry before granting a capability. Use constant-time digest comparison and uniform invalid-credential errors.
+- Revocation must be tenant-scoped, idempotent, and serialized with credential resolution so a completed revoke prevents subsequent successful resolves.
+- Do not substitute password hashes, reversible Vault storage, JWTs, or tenant membership for opaque capability credentials.
 
 ## Implementation
 - Keep domain/application modules framework-independent; put Quarkus/CDI/HTTP integration in adapter modules.
