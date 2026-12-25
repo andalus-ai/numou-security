@@ -64,7 +64,7 @@
 - Background and service-to-service execution must use ServiceExecutionIdentityVerifierPort with an opaque credential and trusted server-selected tenant/audience. The verifier owns its clock and must validate issuer, signature/proof, audience, tenant binding, not-before, expiry, token revocation and bounded maximum lifetime.
 - Never derive service identity or trusted tenant/audience from message headers, job payloads or arbitrary request fields.
 - A verified service identity is not a resource authorization decision. Apply normal Security and domain ownership policies after verification.
-- Do not map service identities into the current Principal model until service-principal semantics are explicit; an empty tenant-membership set currently has platform-principal meaning.
+- Keep SERVICE and PLATFORM as explicit principal kinds; an empty tenant-membership set never implies platform authority. Service identities use the separate service authorization path and never human tenant memberships.
 - Vault's VaultWorkloadIdentity is Vault-specific and must not be reused as the general workload identity contract.
 
 ## Credential safety
@@ -147,3 +147,11 @@
 - Persist only proof reference/verification evidence; never persist or log the raw one-time proof.
 - Binding persistence must enforce tenant-scoped exact-tuple idempotency and optimistic versioned revocation. Audit/outbox records must be transactional with persistence.
 - See `docs/architecture/PRINCIPAL-SUBJECT-BINDING-LIFECYCLE.md`.
+
+
+## Service authorization
+- Non-HTTP workloads must authenticate through `ServiceExecutionIdentityVerifierPort` using an opaque credential and trusted server-selected tenant/audience.
+- Use `ServiceAuthorizationService` and `ServiceAuthorizationPolicyPort` for service actions; never translate workload scopes into human roles or pass SERVICE actors through human `AccessRequest` / `PolicyPort` authorization.
+- The policy adapter owns scope-to-action/resource mapping, tenant/resource ownership, collection predicates, audit and fail-closed behavior. Caller-supplied required-scope strings are not authorization evidence.
+- No production workload access is enabled until a concrete trusted verifier and policy adapter plus scheduler/message/service ingress integration tests exist.
+- See `docs/architecture/SERVICE-AUTHORIZATION-BOUNDARY.md`.
