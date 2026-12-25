@@ -72,8 +72,9 @@ public class PostgresPrincipalSubjectBindingAdapter implements PrincipalSubjectB
 
     @Override
     public Uni<Boolean> replaceIfVersion(TenantId tenantId, PrincipalSubjectBinding binding, long expectedVersion) {
-        if (tenantId == null || binding == null || expectedVersion < 0)
-            return Uni.createFrom().failure(new IllegalArgumentException("invalid binding update"));
+        if (tenantId == null || binding == null || expectedVersion < 0
+                || binding.revokedAt() == null || binding.version() != expectedVersion + 1)
+            return Uni.createFrom().failure(new IllegalArgumentException("only a single-step revocation update is supported"));
         if (!tenantId.equals(binding.tenantId()))
             return Uni.createFrom().failure(new IllegalArgumentException("tenant scope does not match binding"));
         return Panache.withTransaction(() -> Panache.getSession().chain(session ->
