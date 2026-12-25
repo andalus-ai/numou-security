@@ -136,7 +136,7 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
                                     "Resource-level authorization is required for "
                                             + request.resourceType()
                                             + (concreteInstance ? " instance access" : " collection access")
-                                            + ", but no policy is configured"));
+                                            + ", but no evaluator/policy is configured"));
                         }
                         return resourceAuthorizationPort.evaluate(request);
                     }
