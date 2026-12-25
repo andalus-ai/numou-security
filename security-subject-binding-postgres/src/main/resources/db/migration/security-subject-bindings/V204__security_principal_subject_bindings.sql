@@ -53,3 +53,17 @@ CREATE TABLE IF NOT EXISTS security_subject_binding_outbox (
 CREATE INDEX IF NOT EXISTS ix_subject_binding_outbox_pending
     ON security_subject_binding_outbox (occurred_at, event_id)
     WHERE published_at IS NULL;
+
+
+-- Audit evidence is append-only at the database boundary as well as the application API.
+CREATE OR REPLACE FUNCTION reject_subject_binding_audit_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'security subject binding audit evidence is append-only';
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_subject_binding_audit_no_update ON security_subject_binding_audit;
+CREATE TRIGGER trg_subject_binding_audit_no_update
+    BEFORE UPDATE OR DELETE ON security_subject_binding_audit
+    FOR EACH ROW EXECUTE FUNCTION reject_subject_binding_audit_mutation();
