@@ -21,6 +21,17 @@ class RolePermissionMatrixSocialGraphTest {
     }
 
     @Test
+    void platformDefaultsIncludeSocialGraphPermissions() {
+        var permissions = RolePermissionMatrix.platformDefaults()
+                .permissionsFor(Set.of("social-graph-member"));
+
+        assertTrue(permissions.contains(Permission.of("social-graph", "create")));
+        assertTrue(permissions.contains(Permission.of("social-graph", "read")));
+        assertTrue(permissions.contains(Permission.of("social-graph", "perform")));
+        assertEquals(3, permissions.size());
+    }
+
+    @Test
     void unknownRoleReceivesNoSocialGraphGrants() {
         assertTrue(RolePermissionMatrix.socialGraphDefaults()
                 .permissionsFor(Set.of("unrecognized-role")).isEmpty());
