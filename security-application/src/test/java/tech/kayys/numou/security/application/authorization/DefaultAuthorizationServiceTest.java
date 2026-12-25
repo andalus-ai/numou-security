@@ -214,7 +214,7 @@ class DefaultAuthorizationServiceTest {
         PolicyPort policyPort = (p, t) -> Uni.createFrom().item(Set.of(Permission.of("accounting-ledger", "read")));
         var registry = new ResourceTypeRegistry(List.of(
                 () -> List.of(new ResourceTypeDefinition("accounting-ledger", "finance", true))));
-        var service = new DefaultAuthorizationService(policyPort, (ResourceAuthorizationPort) null, registry);
+        var service = DefaultAuthorizationService.withResourceTypeRegistry(policyPort, null, registry);
 
         var decision = service.authorize(request).await().indefinitely();
 
@@ -234,7 +234,7 @@ class DefaultAuthorizationServiceTest {
             assertEquals("", req.resourceId());
             return Uni.createFrom().item(AccessDecision.allow("Authorized ledger collection scope"));
         };
-        var service = new DefaultAuthorizationService(policyPort, resourcePolicy, registry);
+        var service = DefaultAuthorizationService.withResourceTypeRegistry(policyPort, resourcePolicy, registry);
 
         var decision = service.authorize(request).await().indefinitely();
 
@@ -249,7 +249,7 @@ class DefaultAuthorizationServiceTest {
         PolicyPort policyPort = (p, t) -> Uni.createFrom().item(Set.of(Permission.of("legacy-order", "read")));
         var registry = new ResourceTypeRegistry(List.of());
 
-        var decision = new DefaultAuthorizationService(policyPort, (ResourceAuthorizationPort) null, registry)
+        var decision = DefaultAuthorizationService.withResourceTypeRegistry(policyPort, null, registry)
                 .authorize(request).await().indefinitely();
 
         assertEquals(Decision.ALLOW, decision.decision());
