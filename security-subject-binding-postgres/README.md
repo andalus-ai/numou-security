@@ -14,7 +14,7 @@ This module implements `PrincipalSubjectBindingRepositoryPort` using Hibernate R
 - Apply migration `V204__security_principal_subject_bindings.sql` through the host's module migration registration.
 - Configure Hibernate Reactive against the same PostgreSQL database/schema.
 - Dispatch `security_subject_binding_outbox` asynchronously with at-least-once delivery and consumer idempotency on `event_id`.
-- Restrict UPDATE/DELETE on `security_subject_binding_audit` to migration/administrative roles; application runtime should have INSERT/SELECT only.
+- The migration installs a database trigger that rejects UPDATE/DELETE on `security_subject_binding_audit`; runtime permissions should additionally grant only INSERT/SELECT.
 - Apply tenant RLS policies in the host tenant-database integration. Application predicates remain mandatory even with RLS.
 
 The adapter deliberately does not implement outbox leasing/publishing; it only guarantees atomic event capture.
