@@ -50,6 +50,57 @@ class AuthenticatedSocialGraphCommandGatewayTest {
     }
 
     @Test
+    void allowsRequestWithCreatePermission() {
+        AtomicBoolean invoked = new AtomicBoolean();
+        SocialGraphCommandInvoker invoker = new NoOpInvoker() {
+            @Override
+            public Uni<SocialConnection> requestConnection(
+                    TenantId actualTenant, IdentitySubjectRef actualSubject, PartyId recipient, String key) {
+                assertThat(actualTenant).isEqualTo(tenant);
+                assertThat(actualSubject).isEqualTo(subject);
+                assertThat(key).isEqualTo("key-1");
+                invoked.set(true);
+                return Uni.createFrom().failure(new UnsupportedOperationException("test sentinel"));
+            }
+        };
+
+        assertThatThrownBy(() -> gateway(context(tenant, Set.of(Permission.of("social-graph", "create"))),
+                Optional.of(subject), invoker).requestConnection(PartyId.generate(), "key-1")
+                .await().indefinitely()).isInstanceOf(UnsupportedOperationException.class);
+        assertThat(invoked).isTrue();
+    }
+
+    @Test
+    void deniesRequestWithoutCreatePermissionBeforeResolvingSubject() {
+        AtomicBoolean subjectRead = new AtomicBoolean();
+        VerifiedIdentitySubjectProvider provider = () -> {
+            subjectRead.set(true);
+            return Optional.of(subject);
+        };
+
+        var gateway = gateway(context(tenant, Set.of(Permission.of("social-graph", "perform"))),
+                provider, new NoOpInvoker());
+        assertThatThrownBy(() -> gateway.requestConnection(PartyId.generate(), "key-1")
+                .await().indefinitely()).isInstanceOf(SocialGraphAccessDeniedException.class);
+        assertThat(subjectRead).isFalse();
+    }
+
+    @Test
+    void deniesRelationshipWithoutPerformPermissionBeforeResolvingSubject() {
+        AtomicBoolean subjectRead = new AtomicBoolean();
+        VerifiedIdentitySubjectProvider provider = () -> {
+            subjectRead.set(true);
+            return Optional.of(subject);
+        };
+
+        var gateway = gateway(context(tenant, Set.of(Permission.of("social-graph", "create"))),
+                provider, new NoOpInvoker());
+        assertThatThrownBy(() -> gateway.follow(PartyId.generate(), "key-1")
+                .await().indefinitely()).isInstanceOf(SocialGraphAccessDeniedException.class);
+        assertThat(subjectRead).isFalse();
+    }
+
+    @Test
     void deniesMissingSecurityContextBeforeResolvingSubject() {
         AtomicBoolean subjectRead = new AtomicBoolean();
         VerifiedIdentitySubjectProvider provider = () -> {
@@ -81,9 +132,12 @@ class AuthenticatedSocialGraphCommandGatewayTest {
     }
 
     private SecurityContext context(TenantId tenantId) {
+        return context(tenantId, Set.of(Permission.of("social-graph", "perform")));
+    }
+
+    private SecurityContext context(TenantId tenantId, Set<Permission> permissions) {
         return new SecurityContext(Principal.of(PrincipalId.generate(), "test", tenantId), tenantId,
-                AuthenticationInfo.authenticated(AuthenticationMethod.OIDC, Instant.now()),
-                Set.of(Permission.of("social-graph", "perform")));
+                AuthenticationInfo.authenticated(AuthenticationMethod.OIDC, Instant.now()), permissions);
     }
 
     private AuthenticatedSocialGraphCommandGateway gateway(
