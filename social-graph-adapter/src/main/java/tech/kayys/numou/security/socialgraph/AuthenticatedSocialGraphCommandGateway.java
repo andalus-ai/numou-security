@@ -20,11 +20,11 @@ import java.util.Optional;
 /** Request-facing command boundary; tenant and identity never come from command payloads. */
 @ApplicationScoped
 public class AuthenticatedSocialGraphCommandGateway {
-    private final SecurityContextProvider securityContexts;
-    private final VerifiedIdentitySubjectProvider identitySubjects;
     private static final Permission CREATE_PERMISSION = Permission.of("social-graph", "create");
     private static final Permission PERFORM_PERMISSION = Permission.of("social-graph", "perform");
 
+    private final SecurityContextProvider securityContexts;
+    private final VerifiedIdentitySubjectProvider identitySubjects;
     private final SocialGraphCommandInvoker commands;
 
     @Inject
@@ -38,41 +38,64 @@ public class AuthenticatedSocialGraphCommandGateway {
     }
 
     public Uni<SocialConnection> requestConnection(PartyId recipient, String key) {
-        return withTrustedIdentity(CREATE_PERMISSION, (tenant, subject) -> commands.requestConnection(tenant, subject, recipient, key));
+        return withTrustedIdentity(
+                CREATE_PERMISSION,
+                (tenant, subject) -> commands.requestConnection(tenant, subject, recipient, key));
     }
     public Uni<SocialConnection> acceptConnection(SocialConnectionId id, String key) {
-        return withTrustedIdentity(PERFORM_PERMISSION, (tenant, subject) -> commands.acceptConnection(tenant, subject, id, key));
+        return withTrustedIdentity(
+                PERFORM_PERMISSION,
+                (tenant, subject) -> commands.acceptConnection(tenant, subject, id, key));
     }
     public Uni<SocialConnection> rejectConnection(SocialConnectionId id, String key) {
-        return withTrustedIdentity(PERFORM_PERMISSION, (tenant, subject) -> commands.rejectConnection(tenant, subject, id, key));
+        return withTrustedIdentity(
+                PERFORM_PERMISSION,
+                (tenant, subject) -> commands.rejectConnection(tenant, subject, id, key));
     }
     public Uni<SocialConnection> cancelConnection(SocialConnectionId id, String key) {
-        return withTrustedIdentity(PERFORM_PERMISSION, (tenant, subject) -> commands.cancelConnection(tenant, subject, id, key));
+        return withTrustedIdentity(
+                PERFORM_PERMISSION,
+                (tenant, subject) -> commands.cancelConnection(tenant, subject, id, key));
     }
     public Uni<SocialConnection> removeConnection(SocialConnectionId id, String key) {
-        return withTrustedIdentity(PERFORM_PERMISSION, (tenant, subject) -> commands.removeConnection(tenant, subject, id, key));
+        return withTrustedIdentity(
+                PERFORM_PERMISSION,
+                (tenant, subject) -> commands.removeConnection(tenant, subject, id, key));
     }
 
     public Uni<SocialRelationship> follow(PartyId target, String key) {
-        return withTrustedRelationshipIdentity(PERFORM_PERMISSION, (tenant, subject) -> commands.follow(tenant, subject, target, key));
+        return withTrustedRelationshipIdentity(
+                PERFORM_PERMISSION,
+                (tenant, subject) -> commands.follow(tenant, subject, target, key));
     }
     public Uni<SocialRelationship> unfollow(PartyId target, String key) {
-        return withTrustedRelationshipIdentity(PERFORM_PERMISSION, (tenant, subject) -> commands.unfollow(tenant, subject, target, key));
+        return withTrustedRelationshipIdentity(
+                PERFORM_PERMISSION,
+                (tenant, subject) -> commands.unfollow(tenant, subject, target, key));
     }
     public Uni<SocialRelationship> block(PartyId target, String key) {
-        return withTrustedRelationshipIdentity(PERFORM_PERMISSION, (tenant, subject) -> commands.block(tenant, subject, target, key));
+        return withTrustedRelationshipIdentity(
+                PERFORM_PERMISSION,
+                (tenant, subject) -> commands.block(tenant, subject, target, key));
     }
     public Uni<SocialRelationship> unblock(PartyId target, String key) {
-        return withTrustedRelationshipIdentity(PERFORM_PERMISSION, (tenant, subject) -> commands.unblock(tenant, subject, target, key));
+        return withTrustedRelationshipIdentity(
+                PERFORM_PERMISSION,
+                (tenant, subject) -> commands.unblock(tenant, subject, target, key));
     }
     public Uni<SocialRelationship> mute(PartyId target, String key) {
-        return withTrustedRelationshipIdentity(PERFORM_PERMISSION, (tenant, subject) -> commands.mute(tenant, subject, target, key));
+        return withTrustedRelationshipIdentity(
+                PERFORM_PERMISSION,
+                (tenant, subject) -> commands.mute(tenant, subject, target, key));
     }
     public Uni<SocialRelationship> unmute(PartyId target, String key) {
-        return withTrustedRelationshipIdentity(PERFORM_PERMISSION, (tenant, subject) -> commands.unmute(tenant, subject, target, key));
+        return withTrustedRelationshipIdentity(
+                PERFORM_PERMISSION,
+                (tenant, subject) -> commands.unmute(tenant, subject, target, key));
     }
 
-    private Uni<SocialRelationship> withTrustedRelationshipIdentity(Permission required, TrustedRelationshipCommand command) {
+    private Uni<SocialRelationship> withTrustedRelationshipIdentity(
+            Permission required, TrustedRelationshipCommand command) {
         Optional<SecurityContext> current = securityContexts.current();
         SecurityContext context = current == null ? null : current.orElse(null);
         if (context == null || !context.authenticated() || !context.tenantMember()
