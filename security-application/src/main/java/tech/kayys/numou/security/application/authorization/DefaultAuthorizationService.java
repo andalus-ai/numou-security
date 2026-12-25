@@ -141,17 +141,20 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
                         return resourceAuthorizationPort.evaluate(request);
                     }
 
-                    // Preserve optional ABAC evaluation for non-protected collection requests.
+                    // A trusted classifier may explicitly declare a collection RBAC-only.
+                    // Without a classifier, absence of resource policy must fail closed.
                     if (resourceAuthorizationPort != null) {
                         return resourceAuthorizationPort.evaluate(request);
                     }
 
-                    if (resourceAuthorizationPort == null) {
-                        return Uni.createFrom().item(AccessDecision.deny(
-                                "Resource authorization is required but no evaluator is available"));
+                    boolean collectionClassificationAvailable = requirementPort != null
+                            || resourceTypeRegistry != null;
+                    if (!concreteInstance && collectionClassificationAvailable) {
+                        return Uni.createFrom().item(rbacDecision);
                     }
 
-                    return resourceAuthorizationPort.evaluate(request);
+                    return Uni.createFrom().item(AccessDecision.deny(
+                            "Resource authorization requirement policy is unavailable or no evaluator is configured"));
                 });
     }
 }
