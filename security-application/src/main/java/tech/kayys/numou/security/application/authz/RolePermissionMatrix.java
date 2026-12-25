@@ -138,7 +138,9 @@ public final class RolePermissionMatrix {
 
     /** Everything this platform ships: restaurant and mobility roles together. */
     public static RolePermissionMatrix platformDefaults() {
-        return restaurantDefaults().merge(mobilityDefaults());
+        return restaurantDefaults()
+                .merge(mobilityDefaults())
+                .merge(socialGraphDefaults());
     }
 
     /** Resource-type names shared by REST resources and the matrix. */
