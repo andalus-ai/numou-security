@@ -62,17 +62,27 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
     }
 
     /**
-     * Explicit test/application wiring for a trusted resource-type registry.
-     * The registry is not a replacement for the resource authorization evaluator.
+     * Explicit composition for a trusted resource-type registry.
+     * A named factory preserves source compatibility for callers passing null
+     * to the requirement-policy constructor.
      */
-    public DefaultAuthorizationService(
+    public static DefaultAuthorizationService withResourceTypeRegistry(
             PolicyPort policyPort,
             ResourceAuthorizationPort resourceAuthorizationPort,
             ResourceTypeRegistryPort resourceTypeRegistry) {
+        return new DefaultAuthorizationService(
+                policyPort, resourceAuthorizationPort, resourceTypeRegistry, null);
+    }
+
+    private DefaultAuthorizationService(
+            PolicyPort policyPort,
+            ResourceAuthorizationPort resourceAuthorizationPort,
+            ResourceTypeRegistryPort resourceTypeRegistry,
+            ResourceAuthorizationRequirementPort requirementPort) {
         this.policyPort = Objects.requireNonNull(policyPort, "policyPort cannot be null");
         this.resourceAuthorizationPort = resourceAuthorizationPort;
         this.resourceTypeRegistry = resourceTypeRegistry;
-        this.requirementPort = null;
+        this.requirementPort = requirementPort;
     }
 
     /**
