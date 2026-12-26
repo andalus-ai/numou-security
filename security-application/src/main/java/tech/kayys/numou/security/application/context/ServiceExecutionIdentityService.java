@@ -31,24 +31,35 @@ public final class ServiceExecutionIdentityService {
      * Verifies the opaque credential and additionally enforces the exact
      * tenant, audience, scope and validity interval before returning identity.
      */
-    public Uni<ServiceExecutionIdentity> verifyAndRequireScope(
+    public Uni<ServiceExecutionIdentity> verify(
             ServiceExecutionCredential credential,
             UUID expectedTenantId,
-            String expectedAudience,
-            String requiredScope) {
+            String expectedAudience) {
         Objects.requireNonNull(credential, "credential is required");
         Objects.requireNonNull(expectedTenantId, "expectedTenantId is required");
         if (expectedAudience == null || expectedAudience.isBlank()) {
             throw new IllegalArgumentException("expectedAudience is required");
         }
-        if (requiredScope == null || requiredScope.isBlank()) {
-            throw new IllegalArgumentException("requiredScope is required");
-        }
 
         return verifier.verify(credential, expectedTenantId, expectedAudience)
                 .onItem().ifNull().failWith(() -> new ServiceExecutionIdentityRejectedException())
-                .flatMap(identity -> identity.permits(
-                                expectedTenantId, expectedAudience, requiredScope, clock.instant())
+                .flatMap(identity -> identity.tenantId().equals(expectedTenantId)
+                                && identity.audience().equals(expectedAudience)
+                                && identity.isValidAt(clock.instant())
+                        ? Uni.createFrom().item(identity)
+                        : Uni.createFrom().failure(new ServiceExecutionIdentityRejectedException()));
+    }
+
+    public Uni<ServiceExecutionIdentity> verifyAndRequireScope(
+            ServiceExecutionCredential credential,
+            UUID expectedTenantId,
+            String expectedAudience,
+            String requiredScope) {
+        if (requiredScope == null || requiredScope.isBlank()) {
+            throw new IllegalArgumentException("requiredScope is required");
+        }
+        return verify(credential, expectedTenantId, expectedAudience)
+                .flatMap(identity -> identity.scopes().contains(requiredScope)
                         ? Uni.createFrom().item(identity)
                         : Uni.createFrom().failure(new ServiceExecutionIdentityRejectedException()));
     }
