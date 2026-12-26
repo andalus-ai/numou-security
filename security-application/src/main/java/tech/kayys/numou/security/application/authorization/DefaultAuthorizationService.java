@@ -62,17 +62,27 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
     }
 
     /**
-     * Explicit test/application wiring for a trusted resource-type registry.
-     * The registry is not a replacement for the resource authorization evaluator.
+     * Explicit composition for a trusted resource-type registry.
+     * A named factory preserves source compatibility for callers passing null
+     * to the requirement-policy constructor.
      */
-    public DefaultAuthorizationService(
+    public static DefaultAuthorizationService withResourceTypeRegistry(
             PolicyPort policyPort,
             ResourceAuthorizationPort resourceAuthorizationPort,
             ResourceTypeRegistryPort resourceTypeRegistry) {
+        return new DefaultAuthorizationService(
+                policyPort, resourceAuthorizationPort, resourceTypeRegistry, null);
+    }
+
+    private DefaultAuthorizationService(
+            PolicyPort policyPort,
+            ResourceAuthorizationPort resourceAuthorizationPort,
+            ResourceTypeRegistryPort resourceTypeRegistry,
+            ResourceAuthorizationRequirementPort requirementPort) {
         this.policyPort = Objects.requireNonNull(policyPort, "policyPort cannot be null");
         this.resourceAuthorizationPort = resourceAuthorizationPort;
         this.resourceTypeRegistry = resourceTypeRegistry;
-        this.requirementPort = null;
+        this.requirementPort = requirementPort;
     }
 
     /**
@@ -126,22 +136,25 @@ public class DefaultAuthorizationService implements AuthorizationService, Author
                                     "Resource-level authorization is required for "
                                             + request.resourceType()
                                             + (concreteInstance ? " instance access" : " collection access")
-                                            + ", but no policy is configured"));
+                                            + ", but no evaluator/policy is configured"));
                         }
                         return resourceAuthorizationPort.evaluate(request);
                     }
 
-                    // Preserve optional ABAC evaluation for non-protected collection requests.
+                    // A trusted classifier may explicitly declare a collection RBAC-only.
+                    // Without a classifier, absence of resource policy must fail closed.
                     if (resourceAuthorizationPort != null) {
                         return resourceAuthorizationPort.evaluate(request);
                     }
 
-                    if (resourceAuthorizationPort == null) {
-                        return Uni.createFrom().item(AccessDecision.deny(
-                                "Resource authorization is required but no evaluator is available"));
+                    boolean collectionClassificationAvailable = requirementPort != null
+                            || resourceTypeRegistry != null;
+                    if (!concreteInstance && collectionClassificationAvailable) {
+                        return Uni.createFrom().item(rbacDecision);
                     }
 
-                    return resourceAuthorizationPort.evaluate(request);
+                    return Uni.createFrom().item(AccessDecision.deny(
+                            "Resource authorization requirement policy is unavailable or no evaluator is configured"));
                 });
     }
 }
