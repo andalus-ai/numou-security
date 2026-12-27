@@ -21,7 +21,11 @@ public record PolicyRule(
         Objects.requireNonNull(effect, "effect cannot be null");
         Objects.requireNonNull(subject, "subject cannot be null");
         Objects.requireNonNull(permission, "permission cannot be null");
+        permission = Permission.of(permission.resource(), permission.action());
         Objects.requireNonNull(resource, "resource cannot be null");
+        if (!permission.resource().equals(resource.resourceType())) {
+            throw new IllegalArgumentException("permission resource must match policy resource type");
+        }
         Objects.requireNonNull(validFrom, "validFrom cannot be null");
         if (validUntil != null && !validUntil.isAfter(validFrom)) {
             throw new IllegalArgumentException("validUntil must be after validFrom");
