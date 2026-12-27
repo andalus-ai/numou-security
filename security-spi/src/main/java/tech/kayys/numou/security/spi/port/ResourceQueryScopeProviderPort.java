@@ -1,7 +1,7 @@
 package tech.kayys.numou.security.spi.port;
 
 import io.smallrye.mutiny.Uni;
-import tech.kayys.numou.security.domain.authorization.ActionType;
+import tech.kayys.numou.security.domain.valueobject.ActionType;
 import tech.kayys.numou.security.spi.context.VerifiedPrincipalContext;
 import tech.kayys.numou.security.spi.query.ResourceQueryScope;
 
