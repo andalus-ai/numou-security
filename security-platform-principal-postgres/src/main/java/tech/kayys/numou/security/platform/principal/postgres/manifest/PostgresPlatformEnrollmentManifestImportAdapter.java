@@ -55,7 +55,6 @@ public class PostgresPlatformEnrollmentManifestImportAdapter implements Platform
                     insertAudit(connection, entry, manifest, importedAt);
                     insertOutbox(connection, entry, importedAt);
                 }
-                updateImportedCount(connection, importId, manifest.enrollments().size());
                 connection.commit();
                 return ImportResult.IMPORTED;
             } catch (Exception failure) {
@@ -77,7 +76,7 @@ public class PostgresPlatformEnrollmentManifestImportAdapter implements Platform
                 INSERT INTO security_platform_enrollment_manifest_import
                 (import_id, idempotency_key, manifest_sha256, signer_key_id, target_environment,
                  imported_at, evidence_ref, imported_enrollment_count)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (idempotency_key) DO NOTHING
                 RETURNING import_id
                 """;
@@ -89,6 +88,7 @@ public class PostgresPlatformEnrollmentManifestImportAdapter implements Platform
             ps.setString(5, m.targetEnvironment());
             ps.setTimestamp(6, Timestamp.from(at));
             ps.setString(7, m.evidenceRef());
+            ps.setInt(8, m.enrollments().size());
             try (ResultSet rs = ps.executeQuery()) { return rs.next(); }
         }
     }
