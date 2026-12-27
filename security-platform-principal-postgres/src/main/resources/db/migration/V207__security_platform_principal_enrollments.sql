@@ -181,3 +181,7 @@ CREATE TRIGGER security_platform_enrollment_manifest_no_mutation
 
 -- Deliberately no public write API is introduced by this migration. Deployment
 -- must provision separate read and bootstrap-import roles with least privilege.
+
+CREATE TRIGGER security_platform_enrollment_outbox_no_truncate
+    BEFORE TRUNCATE ON security_platform_principal_enrollment_outbox
+    FOR EACH STATEMENT EXECUTE FUNCTION security_platform_enrollment_event_immutable();
