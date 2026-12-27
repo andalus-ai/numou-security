@@ -1,10 +1,11 @@
 package tech.kayys.numou.security.spi.query;
 
 import tech.kayys.numou.foundation.domain.tenant.TenantId;
-import tech.kayys.numou.security.domain.authorization.ActionType;
 import tech.kayys.numou.security.domain.identifier.PrincipalId;
+import tech.kayys.numou.security.domain.valueobject.ActionType;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -34,7 +35,7 @@ public record ResourceQueryScope(
         Objects.requireNonNull(action, "action cannot be null");
         Objects.requireNonNull(kind, "kind cannot be null");
         Objects.requireNonNull(expiresAt, "expiresAt cannot be null");
-        resourceType = resourceType.trim().toLowerCase();
+        resourceType = resourceType.trim().toLowerCase(Locale.ROOT);
         if (resourceType.isEmpty()) {
             throw new IllegalArgumentException("resourceType cannot be blank");
         }
