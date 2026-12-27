@@ -19,6 +19,7 @@ EXPECTED = {
     "security-credential-postgres": "numou-security-credential-postgres",
     "security-subject-binding-postgres": "numou-security-subject-binding-postgres",
     "security-audit-postgres": "numou-security-audit-postgres",
+    "security-service-registration-postgres": "numou-security-service-registration-postgres",
     "security-vault-domain": "numou-security-vault-domain",
     "security-vault-spi": "numou-security-vault-spi",
     "security-vault-application": "numou-security-vault-application",
@@ -136,6 +137,7 @@ try:
         "security-credential-postgres": {"numou-security-domain", "numou-security-spi"},
         "security-subject-binding-postgres": {"numou-security-domain", "numou-security-spi"},
         "security-audit-postgres": {"numou-security-spi"},
+        "security-service-registration-postgres": {"numou-security-domain", "numou-security-spi"},
         "security-vault-domain": set(),
         "security-vault-spi": {"numou-security-vault-domain", "numou-security-domain"},
         "security-vault-application": {
