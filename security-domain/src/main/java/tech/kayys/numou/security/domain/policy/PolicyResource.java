@@ -1,11 +1,12 @@
 package tech.kayys.numou.security.domain.policy;
 
+import java.util.Locale;
 import java.util.Objects;
 
 /** Resource target. A type-wide target is explicit and must be constrained by resource registration. */
 public record PolicyResource(String resourceType, PolicyResourceScope scope, String resourceId) {
     public PolicyResource {
-        resourceType = required(resourceType, "resourceType");
+        resourceType = required(resourceType, "resourceType").toLowerCase(Locale.ROOT);
         Objects.requireNonNull(scope, "scope cannot be null");
         resourceId = resourceId == null ? "" : resourceId.trim();
         if (scope == PolicyResourceScope.RESOURCE_INSTANCE && resourceId.isEmpty()) {
