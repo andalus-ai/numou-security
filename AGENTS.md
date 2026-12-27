@@ -173,3 +173,12 @@
 - Registration lifecycle is ACTIVE/SUSPENDED/REVOKED; REVOKED is terminal. Persist transitions with optimistic version checks and database-enforced uniqueness on `(tenant_id, principal_id)`.
 - Every registration repository operation must be tenant-scoped. A uniqueness conflict is not a successful create; load and compare the existing record.
 - Domain and repository SPI do not constitute a production policy adapter or durable registry. See `docs/architecture/SERVICE-PRINCIPAL-REGISTRATION-DOMAIN.md`.
+
+
+## Service registration persistence
+- Persist workload registrations in the Security-owned `security-service-registration-postgres` adapter; do not reuse Identity's legacy service-account tables.
+- Enforce unique `(tenant_id, principal_id)`, tenant predicates on every repository operation, and PostgreSQL RLS using the trusted transaction-local `app.tenant_id` setting.
+- Registration parent, audiences, exact capability grants and metadata-only outbox event must commit in one transaction. Never persist credentials, bearer tokens or token digests in registration/outbox rows.
+- Updates require `incoming.version = expectedVersion + 1`, match the stored version, and must never transition a REVOKED row. A failed optimistic update returns false without child-row or outbox changes.
+- Keep audience and capability grants normalized and constrained by tenant/registration composite foreign keys. Do not encode authorization grants in opaque JSON blobs.
+- See `docs/architecture/SERVICE-PRINCIPAL-REGISTRATION-POSTGRES.md` for adapter and integration-test guarantees.
