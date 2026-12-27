@@ -8,7 +8,7 @@ A boolean ALLOW is insufficient: it does not constrain which rows a query may re
 
 ## Contract
 
-The S4.5 application service issues a `ResourceQueryScope` only when all of the following hold:
+The S4.5 application service evaluates the general type/action policy first, then issues a `ResourceQueryScope` only when all of the following hold:
 
 1. A verified HUMAN principal is a member of the verified tenant.
 2. The resource type is registered in the trusted `ResourceTypeRegistryPort`; unknown types fail closed.
@@ -17,13 +17,13 @@ The S4.5 application service issues a `ResourceQueryScope` only when all of the 
 5. If `ResourceTypeDefinition.instanceScopeRequired` is true, the owner must return a `RESTRICTED` scope, never a tenant-wide scope.
 6. The general policy evaluator allows the resource-type permission. Explicit DENY, NO_MATCH, resolver failure, repository failure or audit failure prevents scope issuance.
 
-Tenant and principal are deliberately absent from the caller command. They are derived from the verified current-principal context.
+Tenant and principal are deliberately absent from the caller command. They are derived from the verified current-principal context. Scope lifetime is capped at five minutes and checked when the owner scope is returned.
 
 ## Opaque scope reference
 
 `ResourceQueryScope.scopeId` is an opaque server-issued reference, not SQL, a client filter, or a query fragment. The resource-owning capability must:
 
-- create the scope only after applying its own ownership, assignment, visibility and lifecycle rules;
+- create the scope only after applying its own ownership, assignment, visibility and lifecycle rules; identify itself using the exact registered `ownerCapability`;
 - bind it to tenant, principal, resource type, action, and expiry;
 - resolve it only on trusted server-side repository paths;
 - translate it into parameterized database predicates (including the tenant predicate);
