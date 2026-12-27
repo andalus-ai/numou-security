@@ -73,7 +73,7 @@ public record PlatformEnrollmentManifest(
             }
             List<String> sorted = allowedAudiences.stream().sorted().toList();
             if (!sorted.equals(allowedAudiences) || new HashSet<>(allowedAudiences).size() != allowedAudiences.size()
-                    || allowedAudiences.stream().anyMatch(String::isBlank)) {
+                    || allowedAudiences.stream().anyMatch(a -> a.isBlank() || a.length() > 512)) {
                 throw new IllegalArgumentException("audiences must be unique, non-blank and sorted");
             }
             requiredAuthenticationStrength = bounded(requiredAuthenticationStrength, "requiredAuthenticationStrength", 128);
