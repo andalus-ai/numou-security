@@ -15,6 +15,9 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -58,6 +61,24 @@ class PostgresPlatformEnrollmentManifestImportAdapterTest {
                 adapter.importAtomically(manifest, "b".repeat(64), at).await().indefinitely());
         assertEquals(1, countByNonce("production:nonce-replay"));
         assertEquals(1, countBySubject("subject-replay"));
+    }
+
+    @Test
+    void concurrentIdenticalImportsSerializeToOneCommitAndOneReplay() throws Exception {
+        var manifest = manifest("nonce-concurrent", List.of(entry(107, 207, "subject-concurrent")));
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            var first = CompletableFuture.supplyAsync(() ->
+                    adapter.importAtomically(manifest, "f".repeat(64), Instant.now()).await().indefinitely(), executor);
+            var second = CompletableFuture.supplyAsync(() ->
+                    adapter.importAtomically(manifest, "f".repeat(64), Instant.now()).await().indefinitely(), executor);
+            var results = List.of(first.get(), second.get());
+            assertEquals(1, results.stream().filter(r -> r == PlatformEnrollmentManifestImportPort.ImportResult.IMPORTED).count());
+            assertEquals(1, results.stream().filter(r -> r == PlatformEnrollmentManifestImportPort.ImportResult.IDENTICAL_REPLAY).count());
+            assertEquals(1, countBySubject("subject-concurrent"));
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     @Test
