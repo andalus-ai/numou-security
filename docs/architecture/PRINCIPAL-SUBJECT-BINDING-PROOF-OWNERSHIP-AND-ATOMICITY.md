@@ -1,4 +1,4 @@
-# Principal-to-subject binding lifecycle
+# Principal-to-subject binding proof ownership and atomicity
 
 ## Ownership
 
