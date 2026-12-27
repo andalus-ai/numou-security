@@ -8,7 +8,7 @@ A boolean ALLOW is insufficient: it does not constrain which rows a query may re
 
 ## Contract
 
-The S4.5 application service evaluates the general type/action policy first, then issues a `ResourceQueryScope` only when all of the following hold:
+The S4.5 application service first obtains a Security-owned `PolicyQueryScope` containing both type-wide and instance-specific policy constraints, then obtains a capability-owned `ResourceQueryScope`. It returns an `AuthorizedResourceQuery` only when both scopes match the verified request and all of the following hold:
 
 1. A verified HUMAN principal is a member of the verified tenant.
 2. The resource type is registered in the trusted `ResourceTypeRegistryPort`; unknown types fail closed.
@@ -53,3 +53,16 @@ For highly sensitive data, prefer resolving the scope and executing the query in
 - Security does not own Finance ledger/project/organization ownership data.
 - This contract does not claim that a capability repository has implemented the scope resolver.
 - This does not authorize exports or background jobs automatically; those require action-specific scopes and audit semantics.
+
+
+## Combined policy and owner predicate
+
+The repository must enforce both scopes in the same database query. The policy portion is equivalent to:
+
+`tenant_id = :verifiedTenant`
+AND `( :typeWideAllow = true OR resource_id IN (:allowedResourceIds) )`
+AND `resource_id NOT IN (:deniedResourceIds)`
+
+The resource-owner scope is an additional mandatory predicate (for example ownership, assignment, visibility or lifecycle). It is not replaced by the policy expression. If the policy compiler has no type-wide ALLOW and no explicit instance ALLOW IDs, it must deny rather than issue an empty/unrestricted scope. The 10,000 explicit-ID ceiling is enforced by the SPI value object; larger policy sets require a database-native policy-scope implementation rather than an oversized IN list.
+
+The returned `AuthorizedResourceQuery` carries both independently bound scopes. Repository adapters must reject mismatched tenant, principal, resource type, action or expiry and must apply the earlier of the two expiries.
