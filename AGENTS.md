@@ -173,3 +173,7 @@
 - Registration lifecycle is ACTIVE/SUSPENDED/REVOKED; REVOKED is terminal. Persist transitions with optimistic version checks and database-enforced uniqueness on `(tenant_id, principal_id)`.
 - Every registration repository operation must be tenant-scoped. A uniqueness conflict is not a successful create; load and compare the existing record.
 - Domain and repository SPI do not constitute a production policy adapter or durable registry. See `docs/architecture/SERVICE-PRINCIPAL-REGISTRATION-DOMAIN.md`.
+## Capability credential consolidation gate
+- Before extending capability credentials or implementing one-time subject-binding proofs, read `docs/M2.18-CAPABILITY-CREDENTIAL-IMPLEMENTATION-RECONCILIATION.md`.
+- The repository currently contains two overlapping credential models; the older Security SPI has a PostgreSQL adapter while the dedicated credential application modules do not yet have a PostgreSQL adapter.
+- Do not add a third credential implementation, duplicate V203 storage, or claim single-use semantics until the canonical contract, persistence adapter and same-transaction binding integration are implemented and tested.
