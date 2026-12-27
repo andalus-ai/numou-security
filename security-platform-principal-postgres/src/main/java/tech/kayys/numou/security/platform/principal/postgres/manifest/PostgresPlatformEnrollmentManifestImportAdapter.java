@@ -28,6 +28,9 @@ public class PostgresPlatformEnrollmentManifestImportAdapter implements Platform
     @Override
     public Uni<ImportResult> importAtomically(PlatformEnrollmentManifest manifest, String sha256,
                                               Instant importedAt) {
+        if (sha256 == null || !sha256.matches("[0-9a-f]{64}")) {
+            return Uni.createFrom().failure(new IllegalArgumentException("sha256 must be 64 lowercase hexadecimal characters"));
+        }
         return Uni.createFrom().item(() -> importTransaction(manifest, sha256, importedAt))
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool());
     }
@@ -178,12 +181,4 @@ public class PostgresPlatformEnrollmentManifestImportAdapter implements Platform
         }
     }
 
-    private void updateImportedCount(Connection c, UUID importId, int count) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement(
-                "UPDATE security_platform_enrollment_manifest_import SET imported_enrollment_count = ? WHERE import_id = ?")) {
-            ps.setInt(1, count);
-            ps.setObject(2, importId);
-            if (ps.executeUpdate() != 1) throw new IllegalStateException("manifest import row missing");
-        }
-    }
 }
