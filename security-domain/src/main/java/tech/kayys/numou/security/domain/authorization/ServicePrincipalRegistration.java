@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Security-owned, tenant-bound registration for a non-human workload principal.
@@ -46,8 +47,9 @@ public record ServicePrincipalRegistration(
         if (audiences.isEmpty() || audiences.size() > 16) {
             throw new IllegalArgumentException("audiences must contain 1..16 entries");
         }
-        audiences = Set.copyOf(audiences);
-        audiences.forEach(audience -> requireText(audience, "audience", 256));
+        audiences = audiences.stream()
+                .map(audience -> requireText(audience, "audience", 256))
+                .collect(Collectors.toUnmodifiableSet());
         Objects.requireNonNull(capabilities, "capabilities are required");
         if (capabilities.size() > 256) {
             throw new IllegalArgumentException("capabilities cannot exceed 256 entries");
