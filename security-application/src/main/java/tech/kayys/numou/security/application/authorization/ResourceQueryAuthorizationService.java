@@ -12,6 +12,8 @@ import tech.kayys.numou.security.spi.query.ResourceQueryScope;
 import tech.kayys.numou.security.spi.query.ResourceQueryScopeKind;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Objects;
 
 /**
@@ -19,6 +21,8 @@ import java.util.Objects;
  * policy authorization and resource-owner scope compilation succeed.
  */
 public final class ResourceQueryAuthorizationService {
+
+    private static final Duration MAX_SCOPE_LIFETIME = Duration.ofMinutes(5);
 
     private final CurrentPrincipalContextPort currentPrincipalContext;
     private final ResourceTypeRegistryPort resourceTypeRegistry;
@@ -60,20 +64,26 @@ public final class ResourceQueryAuthorizationService {
                         "Unregistered resource type cannot be queried: " + command.resourceType()));
 
         var evaluatedAt = clock.instant();
-        return scopeProvider.createScope(
-                        verified, command.resourceType(), command.action(), command.requestedPageSize())
-                .onItem().ifNull().failWith(() ->
-                        new IllegalStateException("Resource query scope provider returned null"))
-                .chain(scope -> {
-                    validateScope(scope, verified, command, definition.instanceScopeRequired(), evaluatedAt);
-                    var permission = Permission.of(command.resourceType(), command.action().name());
-                    var policyCommand = new PolicyEvaluationCommand(
-                            permission, PolicyResource.resourceType(command.resourceType()));
-                    return policyEvaluation.evaluate(policyCommand)
-                            .chain(decision -> decision.allowed()
-                                    ? Uni.createFrom().item(scope)
-                                    : Uni.createFrom().failure(new SecurityException(
-                                            "General policy denied collection query: " + decision.reason())));
+        var permission = Permission.of(command.resourceType(), command.action().name());
+        var policyCommand = new PolicyEvaluationCommand(
+                permission, PolicyResource.resourceType(command.resourceType()));
+
+        // Do not create/persist an owner scope unless the general policy gate allows.
+        return policyEvaluation.evaluate(policyCommand)
+                .chain(decision -> {
+                    if (!decision.allowed()) {
+                        return Uni.createFrom().failure(new SecurityException(
+                                "General policy denied collection query: " + decision.reason()));
+                    }
+                    return scopeProvider.createScope(
+                                    verified, command.resourceType(), command.action(), command.requestedPageSize())
+                            .onItem().ifNull().failWith(() ->
+                                    new IllegalStateException("Resource query scope provider returned null"))
+                            .map(scope -> {
+                                validateScope(scope, verified, command,
+                                        definition.instanceScopeRequired(), evaluatedAt);
+                                return scope;
+                            });
                 });
     }
 
@@ -82,7 +92,7 @@ public final class ResourceQueryAuthorizationService {
             VerifiedPrincipalContext verified,
             ResourceQueryAuthorizationCommand command,
             boolean instanceScopeRequired,
-            java.time.Instant evaluatedAt) {
+            Instant evaluatedAt) {
         if (scope == null) {
             throw new IllegalStateException("Resource query scope provider returned null");
         }
@@ -92,8 +102,11 @@ public final class ResourceQueryAuthorizationService {
                 || scope.action() != command.action()) {
             throw new SecurityException("Resource query scope does not match verified request context");
         }
-        if (scope.expiresAt().isBefore(evaluatedAt) || scope.expiresAt().equals(evaluatedAt)) {
+        if (!scope.expiresAt().isAfter(evaluatedAt)) {
             throw new SecurityException("Resource query scope is expired");
+        }
+        if (scope.expiresAt().isAfter(evaluatedAt.plus(MAX_SCOPE_LIFETIME))) {
+            throw new SecurityException("Resource query scope exceeds the maximum lifetime");
         }
         if (scope.maxPageSize() < command.requestedPageSize()) {
             throw new SecurityException("Requested page size exceeds authorized query scope");
