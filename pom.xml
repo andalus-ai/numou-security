@@ -9,7 +9,7 @@
     <module>security-capability-credential-domain</module><module>security-capability-credential-spi</module><module>security-capability-credential-application</module>
     <module>security-password-bcrypt</module><module>security-password-argon2</module><module>security-credential-postgres</module><module>security-subject-binding-postgres</module><module>security-audit-postgres</module>
     <!-- Social Graph integration is preserved outside the release reactor until its public capability contract is independently available. -->
-    <module>security-vault-domain</module><module>security-vault-spi</module><module>security-vault-application</module><module>security-vault-postgres</module><module>security-vault-crypto</module>
+    <module>security-service-registration-postgres</module><module>security-vault-domain</module><module>security-vault-spi</module><module>security-vault-application</module><module>security-vault-postgres</module><module>security-vault-crypto</module>
   </modules>
   <repositories><repository><id>github</id><url>https://maven.pkg.github.com/andalus-ai/numu</url></repository></repositories>
   <dependencyManagement><dependencies><dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-bom</artifactId><version>0.1.0-SNAPSHOT</version><type>pom</type><scope>import</scope></dependency></dependencies></dependencyManagement>

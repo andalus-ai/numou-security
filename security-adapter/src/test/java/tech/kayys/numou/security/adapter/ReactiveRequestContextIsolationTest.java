@@ -86,7 +86,7 @@ class ReactiveRequestContextIsolationTest {
                         assertEquals(principal.id(), security.principal().id());
                         assertEquals(tenant, execution.requireTenant());
                         assertEquals(principal.id().toString(), execution.actorId().value());
-                        return security.tenantId().value();
+                        return security.tenantId().value().toString();
                     })
                     .await().atMost(Duration.ofSeconds(5));
         } finally {

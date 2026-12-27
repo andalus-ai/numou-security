@@ -138,11 +138,11 @@
 
 
 ## Principal-to-subject binding lifecycle
-- Security owns the principal-to-canonical-subject association; Identity remains authoritative for Person/Organization existence and subject proof issuance/consumption.
+- Security owns principals, binding lifecycle, and binding challenge/proof issuance, delivery orchestration, verification, single-use consumption and audit. Identity owns canonical Person/Organization subjects and subject lookup; it does not own authentication or verification challenges/proofs. Core/Tenancy owns tenant membership.
 - A binding is association metadata only. It grants no tenant membership, organization representation, role, delegated authority or resource access.
 - Create bindings only from `CurrentPrincipalContextPort.require()`; never accept principal or tenant IDs from request payloads.
-- Self-service binding requires a verified HUMAN principal in the already verified tenant and a one-time Identity-issued proof bound to the exact tenant, subject ID and subject type.
-- The Identity verifier must consume the proof atomically, enforce expiry and single-use, and return the verified tenant/subject/type. Missing, mismatched, expired, replayed or unavailable proof verification fails closed.
+- Self-service binding requires a verified HUMAN principal in the already verified tenant and a one-time Security-issued proof bound to the exact tenant, principal, subject ID, subject type and binding purpose. A proof demonstrates control of an approved verification channel; it does not establish legal representation of an Organization.
+- Security must atomically consume the proof in the same local transaction that creates the binding, audit record and outbox event. Identity subject lookup is a separate read and must not consume Security proof material. Missing, mismatched, expired, replayed or unavailable proof verification fails closed.
 - Never attach a subject merely because the caller knows its UUID. Do not infer bindings from UUID equality, usernames, email, phone, OIDC `sub`, or profile similarity.
 - Persist only proof reference/verification evidence; never persist or log the raw one-time proof.
 - Binding persistence must enforce tenant-scoped exact-tuple idempotency and optimistic versioned revocation. Audit/outbox records must be transactional with persistence.
@@ -165,6 +165,23 @@
 - Required service decision evidence must be structured and durable; never put raw credentials or credential digests in audit data. Do not overload free-form audit text for security-critical fields.
 - See `docs/architecture/SERVICE-AUTHORIZATION-POLICY-OWNERSHIP-AUDIT.md` before implementing a service policy adapter.
 
+
+## Service principal registration domain
+- `ServicePrincipalRegistration` is Security-owned and binds a verified `PrincipalId` to one tenant, exact issuer, service name, allow-listed audiences, lifecycle and server-owned `ServiceCapabilityGrant` set.
+- `ServiceCapabilityGrant` maps one exact delegated scope to one `ActionType` and resource type; no wildcard/prefix semantics. It does not grant a resource instance or bypass resource-owner checks.
+- Resolve registrations only from verified principal and trusted tenant context. Expected audience must come from trusted server configuration, never caller payload/header.
+- Registration lifecycle is ACTIVE/SUSPENDED/REVOKED; REVOKED is terminal. Persist transitions with optimistic version checks and database-enforced uniqueness on `(tenant_id, principal_id)`.
+- Every registration repository operation must be tenant-scoped. A uniqueness conflict is not a successful create; load and compare the existing record.
+- Domain and repository SPI do not constitute a production policy adapter or durable registry. See `docs/architecture/SERVICE-PRINCIPAL-REGISTRATION-DOMAIN.md`.
+
+
+## Service registration persistence
+- Persist workload registrations in the Security-owned `security-service-registration-postgres` adapter; do not reuse Identity's legacy service-account tables.
+- Enforce unique `(tenant_id, principal_id)`, tenant predicates on every repository operation, and PostgreSQL RLS using the trusted transaction-local `app.tenant_id` setting.
+- Registration parent, audiences, exact capability grants and metadata-only outbox event must commit in one transaction. Never persist credentials, bearer tokens or token digests in registration/outbox rows.
+- Updates require `incoming.version = expectedVersion + 1`, match the stored version, and must never transition a REVOKED row. A failed optimistic update returns false without child-row or outbox changes.
+- Keep audience and capability grants normalized and constrained by tenant/registration composite foreign keys. Do not encode authorization grants in opaque JSON blobs.
+- See `docs/architecture/SERVICE-PRINCIPAL-REGISTRATION-POSTGRES.md` for adapter and integration-test guarantees.
 ## Capability credential consolidation gate
 - Before extending capability credentials or implementing one-time subject-binding proofs, read `docs/M2.18-CAPABILITY-CREDENTIAL-IMPLEMENTATION-RECONCILIATION.md`.
 - The repository currently contains two overlapping credential models; the older Security SPI has a PostgreSQL adapter while the dedicated credential application modules do not yet have a PostgreSQL adapter.
