@@ -16,16 +16,35 @@ This migration is a persistence foundation, not a grant-administration API and n
 
 There is no tenant column. Do not add a synthetic tenant, use tenant membership as a platform grant, or route these rows through tenant-scoped audit storage.
 
-## Transaction contract for the adapter
+## PostgreSQL adapter implementation
 
-The forthcoming PostgreSQL adapter must:
+`PostgresPlatformGrantStore` implements `PlatformGrantStorePort` in the
+`security-platform-grant-postgres` module. Its mutation API accepts a reason,
+not an actor identity. The adapter obtains actor provenance from
+`CurrentPlatformPrincipalContextPort` and rejects missing or non-platform
+context. This keeps actor identity out of tenant-controlled commands.
+
+Implemented behavior:
+- Create the grant and its sequence-1 `GRANTED` event in one JDBC transaction.
+- Revoke with optimistic version matching and append the sequence-2 `REVOKED`
+  event in the same transaction.
+- Exact four-dimensional lookup only.
+- `SELECT ... FOR SHARE` holds matching grant row locks until the read
+  transaction completes. Revocation uses a conflicting row update, defining
+  the serialization order for overlapping checks and revocations.
+- JDBC work runs on Mutiny's worker pool; no blocking JDBC work is run on an
+  event-loop thread.
+
+## Transaction contract and constraints
+
+The adapter must:
 
 1. Create the grant row and sequence-1 `GRANTED` event in one transaction.
 2. Revoke with `UPDATE ... WHERE grant_id = ? AND version = ? AND revoked_at IS NULL`, then append sequence-2 `REVOKED` event in the same transaction.
 3. Roll back the grant mutation if event insertion fails.
 4. Evaluate exact principal/permission/resource-type/resource-ID tuples only.
 5. Serialize lookup against revocation using a row lock in a transaction. Authorization checks are linearizable: an authorization operation overlapping a revocation may be ordered before it; a check begun after a committed revocation must not allow.
-6. Never trust actor IDs, issuer, authentication time or evidence references supplied by a tenant request. Mutation provenance must be derived from the trusted platform execution context by the future grant-administration application service.
+6. Never trust actor IDs, issuer, authentication time or evidence references supplied by a tenant request. Mutation provenance is derived by the adapter from the trusted platform execution context.
 
 The schema currently constrains the initial lifecycle to one grant and one revocation event. Additional lifecycle states, suspension, expiry events or reactivation require an explicit versioned model change rather than silently widening this schema.
 
@@ -39,4 +58,4 @@ The schema currently constrains the initial lifecycle to one grant and one revoc
 
 ## Readiness gates
 
-This migration alone does not implement `PlatformGrantStorePort`, grant administration, decision audit, outbox publication or a trusted platform authentication boundary. Finance remains deny-by-default until those pieces and their concurrency/rollback tests are complete.
+The store adapter is implemented, but this migration and adapter do not implement grant administration, decision audit, outbox publication or a trusted platform authentication boundary. Finance remains deny-by-default until those pieces and their concurrency/rollback tests are complete.
