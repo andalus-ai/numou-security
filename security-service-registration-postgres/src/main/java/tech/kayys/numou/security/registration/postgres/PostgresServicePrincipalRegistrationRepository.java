@@ -24,6 +24,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * JDBC adapter with explicit tenant predicates, transactional child-row replacement,
@@ -240,8 +241,8 @@ public class PostgresServicePrincipalRegistrationRepository implements ServicePr
     private static Timestamp timestamp(Instant value) { return value == null ? null : Timestamp.from(value); }
     private static Instant instant(Timestamp value) { return value == null ? null : value.toInstant(); }
 
-    private <T> Uni<T> blocking(SqlWork<T> work) {
-        return Uni.createFrom().item(() -> work.run()).runSubscriptionOn(Infrastructure.getDefaultWorkerPool());
+    private <T> Uni<T> blocking(Supplier<T> work) {
+        return Uni.createFrom().item(work).runSubscriptionOn(Infrastructure.getDefaultWorkerPool());
     }
 
     private <T> T inTransaction(UUID tenantId, SqlWork<T> work) {
@@ -267,7 +268,6 @@ public class PostgresServicePrincipalRegistrationRepository implements ServicePr
     }
 
     @FunctionalInterface private interface SqlWork<T> {
-        T run() throws Exception;
-        default T run(Connection connection) throws Exception { return run(); }
+        T run(Connection connection) throws Exception;
     }
 }
