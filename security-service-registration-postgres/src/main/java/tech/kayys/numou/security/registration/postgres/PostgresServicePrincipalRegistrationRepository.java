@@ -42,8 +42,10 @@ public class PostgresServicePrincipalRegistrationRepository implements ServicePr
     @Override
     public Uni<Boolean> createIfAbsent(ServicePrincipalRegistration registration) {
         Objects.requireNonNull(registration, "registration is required");
-        if (registration.version() != 0) {
-            return Uni.createFrom().failure(new IllegalArgumentException("new registrations must start at version zero"));
+        if (registration.version() != 0 || registration.status() != ServiceRegistrationStatus.ACTIVE
+                || registration.revokedAt() != null) {
+            return Uni.createFrom().failure(new IllegalArgumentException(
+                    "new registrations must be ACTIVE, unrevoked and start at version zero"));
         }
         return blocking(() -> inTransaction(registration.tenantId().value(), connection -> {
             String sql = """
