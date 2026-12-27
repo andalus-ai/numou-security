@@ -22,6 +22,7 @@ public record ResourceQueryScope(
         TenantId tenantId,
         PrincipalId principalId,
         String resourceType,
+        String ownerCapability,
         ActionType action,
         ResourceQueryScopeKind kind,
         int maxPageSize,
@@ -32,12 +33,17 @@ public record ResourceQueryScope(
         Objects.requireNonNull(tenantId, "tenantId cannot be null");
         Objects.requireNonNull(principalId, "principalId cannot be null");
         Objects.requireNonNull(resourceType, "resourceType cannot be null");
+        Objects.requireNonNull(ownerCapability, "ownerCapability cannot be null");
         Objects.requireNonNull(action, "action cannot be null");
         Objects.requireNonNull(kind, "kind cannot be null");
         Objects.requireNonNull(expiresAt, "expiresAt cannot be null");
         resourceType = resourceType.trim().toLowerCase(Locale.ROOT);
+        ownerCapability = ownerCapability.trim().toLowerCase(Locale.ROOT);
         if (resourceType.isEmpty()) {
             throw new IllegalArgumentException("resourceType cannot be blank");
+        }
+        if (ownerCapability.isEmpty()) {
+            throw new IllegalArgumentException("ownerCapability cannot be blank");
         }
         if (maxPageSize < 1) {
             throw new IllegalArgumentException("maxPageSize must be positive");
