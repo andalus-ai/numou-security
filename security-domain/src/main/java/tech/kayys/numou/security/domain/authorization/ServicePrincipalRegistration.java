@@ -62,8 +62,8 @@ public record ServicePrincipalRegistration(
         if (updatedAt.isBefore(createdAt)) {
             throw new IllegalArgumentException("updatedAt cannot precede createdAt");
         }
-        if (expiresAt != null && !expiresAt.isAfter(effectiveAt)) {
-            throw new IllegalArgumentException("expiresAt must be after effectiveAt");
+        if (expiresAt != null && (!expiresAt.isAfter(effectiveAt) || !expiresAt.isAfter(createdAt))) {
+            throw new IllegalArgumentException("expiresAt must be after effectiveAt and createdAt");
         }
         if (status == ServiceRegistrationStatus.REVOKED) {
             Objects.requireNonNull(revokedAt, "revokedAt is required for revoked registrations");
@@ -180,6 +180,9 @@ public record ServicePrincipalRegistration(
         }
         if (status == ServiceRegistrationStatus.ACTIVE) {
             return this;
+        }
+        if (expiresAt != null && !at.isBefore(expiresAt)) {
+            throw new IllegalStateException("An expired service registration cannot be reactivated");
         }
         return copy(capabilities, ServiceRegistrationStatus.ACTIVE, updatedAtFor(at), null);
     }
