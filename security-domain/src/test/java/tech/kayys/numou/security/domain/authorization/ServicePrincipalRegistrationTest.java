@@ -89,6 +89,19 @@ class ServicePrincipalRegistrationTest {
     }
 
     @Test
+    void expiredRegistrationCannotBeReactivatedAndCannotBeCreatedAlreadyExpired() {
+        var expiring = ServicePrincipalRegistration.register(tenant, principal, "accounting-worker",
+                "trusted-issuer", Set.of("numou-accounting"), Set.of(readGrant),
+                NOW.minusSeconds(60), NOW.plusSeconds(10), NOW.minusSeconds(60));
+        var suspended = expiring.suspend(NOW);
+        assertThrows(IllegalStateException.class, () -> suspended.activate(NOW.plusSeconds(10)));
+        assertFalse(expiring.isActiveAt(NOW.plusSeconds(10)));
+        assertThrows(IllegalArgumentException.class, () -> ServicePrincipalRegistration.register(
+                tenant, principal, "worker", "issuer", Set.of("audience"), Set.of(readGrant),
+                NOW.minusSeconds(60), NOW.minusSeconds(30), NOW));
+    }
+
+    @Test
     void rejectsInvalidRegistrationAndGrantDefinitions() {
         assertThrows(IllegalArgumentException.class, () -> new ServiceCapabilityGrant(
                 "journal.read", ActionType.READ, "Accounting-Journal"));
