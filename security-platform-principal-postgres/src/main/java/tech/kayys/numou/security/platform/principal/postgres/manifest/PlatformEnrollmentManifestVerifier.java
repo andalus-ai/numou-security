@@ -75,8 +75,8 @@ public final class PlatformEnrollmentManifestVerifier {
                 write(out, manifest.keyId());
                 write(out, manifest.targetEnvironment());
                 write(out, manifest.nonce());
-                out.writeLong(manifest.issuedAt().toEpochMilli());
-                out.writeLong(manifest.expiresAt().toEpochMilli());
+                writeInstant(out, manifest.issuedAt());
+                writeInstant(out, manifest.expiresAt());
                 write(out, manifest.evidenceRef());
                 out.writeInt(manifest.enrollments().size());
                 for (PlatformEnrollmentManifest.EnrollmentEntry entry : manifest.enrollments()) {
@@ -87,9 +87,9 @@ public final class PlatformEnrollmentManifestVerifier {
                     out.writeInt(entry.allowedAudiences().size());
                     for (String audience : entry.allowedAudiences()) write(out, audience);
                     write(out, entry.requiredAuthenticationStrength());
-                    out.writeLong(entry.effectiveAt().toEpochMilli());
+                    writeInstant(out, entry.effectiveAt());
                     out.writeBoolean(entry.expiresAt() != null);
-                    if (entry.expiresAt() != null) out.writeLong(entry.expiresAt().toEpochMilli());
+                    if (entry.expiresAt() != null) writeInstant(out, entry.expiresAt());
                     write(out, entry.evidenceRef());
                 }
             }
@@ -97,6 +97,11 @@ public final class PlatformEnrollmentManifestVerifier {
         } catch (IOException impossible) {
             throw new IllegalStateException("Unable to encode manifest", impossible);
         }
+    }
+
+    private static void writeInstant(DataOutputStream out, Instant value) throws IOException {
+        out.writeLong(value.getEpochSecond());
+        out.writeInt(value.getNano());
     }
 
     private static void write(DataOutputStream out, String value) throws IOException {
