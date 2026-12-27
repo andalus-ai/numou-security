@@ -43,6 +43,7 @@ class ResourceQueryAuthorizationServiceTest {
         assertEquals(PRINCIPAL.id(), result.resourceScope().principalId());
         assertEquals(ResourceQueryScopeKind.RESTRICTED, result.resourceScope().kind());
         assertTrue(result.policyScope().typeWideAllow());
+        assertTrue(result.policyScope().deniedResourceIds().contains("ledger-blocked"));
     }
 
     @Test
