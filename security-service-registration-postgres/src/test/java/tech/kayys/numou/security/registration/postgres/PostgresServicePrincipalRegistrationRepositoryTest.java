@@ -26,7 +26,6 @@ class PostgresServicePrincipalRegistrationRepositoryTest {
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
     static PostgresServicePrincipalRegistrationRepository repository;
     static UUID tenant;
-    static UUID principal;
 
     @BeforeAll
     static void migrate() throws Exception {
@@ -42,13 +41,12 @@ class PostgresServicePrincipalRegistrationRepositoryTest {
                     """);
         }
         tenant = UUID.randomUUID();
-        principal = UUID.randomUUID();
         repository = new PostgresServicePrincipalRegistrationRepository(dataSource(tenant));
     }
 
     @Test
     void persistsAggregateAndTransactionalOutbox() throws Exception {
-        var value = registration(tenant, principal);
+        var value = registration(tenant, UUID.randomUUID());
         assertThat(repository.createIfAbsent(value).await().indefinitely()).isTrue();
         var loaded = repository.findByPrincipal(TenantId.of(tenant), PrincipalId.of(principal))
                 .await().indefinitely().orElseThrow();
@@ -76,8 +74,8 @@ class PostgresServicePrincipalRegistrationRepositoryTest {
     void tenantPredicatesAllowSamePrincipalInDifferentTenantsWithoutDisclosure() {
         UUID otherTenant = UUID.randomUUID();
         var otherRepository = new PostgresServicePrincipalRegistrationRepository(dataSource(otherTenant));
-        var first = registration(tenant, principal);
-        var second = registration(otherTenant, principal);
+        var first = registration(tenant, UUID.randomUUID());
+        var second = registration(otherTenant, first.principalId().value());
         assertThat(repository.createIfAbsent(first).await().indefinitely()).isTrue();
         assertThat(otherRepository.createIfAbsent(second).await().indefinitely()).isTrue();
         assertThat(repository.findByPrincipal(TenantId.of(tenant), PrincipalId.of(principal))
