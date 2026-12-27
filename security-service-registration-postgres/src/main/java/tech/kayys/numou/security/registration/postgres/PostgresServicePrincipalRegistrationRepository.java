@@ -94,30 +94,29 @@ public class PostgresServicePrincipalRegistrationRepository implements ServicePr
             return Uni.createFrom().failure(new IllegalArgumentException("replacement version must be expectedVersion + 1"));
         }
         return blocking(() -> inTransaction(tenantId.value(), connection -> {
+            Optional<ServicePrincipalRegistration> stored = find(
+                    connection, tenantId.value(), "registration_id", registration.id());
+            if (stored.isEmpty() || !sameImmutableBinding(stored.get(), registration)) return false;
+
             String sql = """
                     UPDATE security_service_registration
-                    SET service_name=?, issuer=?, status=?, effective_at=?, expires_at=?,
-                        updated_at=?, revoked_at=?, version=?
+                    SET status=?, updated_at=?, revoked_at=?, version=?
                     WHERE tenant_id=? AND registration_id=? AND version=? AND status <> 'REVOKED'
                     """;
             int updated;
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setString(1, registration.serviceName());
-                statement.setString(2, registration.issuer());
-                statement.setString(3, registration.status().name());
-                statement.setTimestamp(4, Timestamp.from(registration.effectiveAt()));
-                statement.setTimestamp(5, timestamp(registration.expiresAt()));
-                statement.setTimestamp(6, Timestamp.from(registration.updatedAt()));
-                statement.setTimestamp(7, timestamp(registration.revokedAt()));
-                statement.setLong(8, registration.version());
-                statement.setObject(9, tenantId.value());
-                statement.setObject(10, registration.id());
-                statement.setLong(11, expectedVersion);
+                statement.setString(1, registration.status().name());
+                statement.setTimestamp(2, Timestamp.from(registration.updatedAt()));
+                statement.setTimestamp(3, timestamp(registration.revokedAt()));
+                statement.setLong(4, registration.version());
+                statement.setObject(5, tenantId.value());
+                statement.setObject(6, registration.id());
+                statement.setLong(7, expectedVersion);
                 updated = statement.executeUpdate();
             }
             if (updated == 0) return false;
-            replaceChildren(connection, registration);
-            appendOutbox(connection, registration, eventType(registration.status()));
+            replaceCapabilities(connection, registration);
+            appendOutbox(connection, registration, eventType(stored.get(), registration));
             return true;
         }));
     }
@@ -183,14 +182,6 @@ public class PostgresServicePrincipalRegistrationRepository implements ServicePr
 
     private static void replaceChildren(Connection connection, ServicePrincipalRegistration value)
             throws SQLException {
-        try (PreparedStatement delete = connection.prepareStatement(
-                "DELETE FROM security_service_registration_audience WHERE tenant_id=? AND registration_id=?")) {
-            delete.setObject(1, value.tenantId().value()); delete.setObject(2, value.id()); delete.executeUpdate();
-        }
-        try (PreparedStatement delete = connection.prepareStatement(
-                "DELETE FROM security_service_registration_capability WHERE tenant_id=? AND registration_id=?")) {
-            delete.setObject(1, value.tenantId().value()); delete.setObject(2, value.id()); delete.executeUpdate();
-        }
         try (PreparedStatement insert = connection.prepareStatement(
                 "INSERT INTO security_service_registration_audience (tenant_id, registration_id, audience) VALUES (?, ?, ?)")) {
             for (String audience : value.audiences()) {
@@ -198,6 +189,15 @@ public class PostgresServicePrincipalRegistrationRepository implements ServicePr
                 insert.setString(3, audience); insert.addBatch();
             }
             insert.executeBatch();
+        }
+        replaceCapabilities(connection, value);
+    }
+
+    private static void replaceCapabilities(Connection connection, ServicePrincipalRegistration value)
+            throws SQLException {
+        try (PreparedStatement delete = connection.prepareStatement(
+                "DELETE FROM security_service_registration_capability WHERE tenant_id=? AND registration_id=?")) {
+            delete.setObject(1, value.tenantId().value()); delete.setObject(2, value.id()); delete.executeUpdate();
         }
         try (PreparedStatement insert = connection.prepareStatement("""
                 INSERT INTO security_service_registration_capability
@@ -230,8 +230,22 @@ public class PostgresServicePrincipalRegistrationRepository implements ServicePr
         }
     }
 
-    private static String eventType(ServiceRegistrationStatus status) {
-        return switch (status) {
+    private static boolean sameImmutableBinding(ServicePrincipalRegistration current,
+                                                ServicePrincipalRegistration replacement) {
+        return current.tenantId().equals(replacement.tenantId())
+                && current.principalId().equals(replacement.principalId())
+                && current.serviceName().equals(replacement.serviceName())
+                && current.issuer().equals(replacement.issuer())
+                && current.audiences().equals(replacement.audiences())
+                && current.effectiveAt().equals(replacement.effectiveAt())
+                && Objects.equals(current.expiresAt(), replacement.expiresAt())
+                && current.createdAt().equals(replacement.createdAt());
+    }
+
+    private static String eventType(ServicePrincipalRegistration current,
+                                    ServicePrincipalRegistration replacement) {
+        if (current.status() == replacement.status()) return "UPDATED";
+        return switch (replacement.status()) {
             case ACTIVE -> "ACTIVATED";
             case SUSPENDED -> "SUSPENDED";
             case REVOKED -> "REVOKED";
