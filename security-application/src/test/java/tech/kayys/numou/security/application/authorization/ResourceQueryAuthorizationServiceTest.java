@@ -68,6 +68,20 @@ class ResourceQueryAuthorizationServiceTest {
     }
 
     @Test
+    void tenantScopeIsAcceptedOnlyForResourceTypesWithoutInstanceScopeRequirement() {
+        var service = service(ResourceQueryScopeKind.TENANT, true, true, 50, NOW.plusSeconds(60), false, false);
+        var scope = service.authorize(command()).await().indefinitely();
+        assertEquals(ResourceQueryScopeKind.TENANT, scope.kind());
+    }
+
+    @Test
+    void rejectsScopeLifetimeLongerThanFiveMinutes() {
+        var service = service(ResourceQueryScopeKind.RESTRICTED, true, true, 50, NOW.plusSeconds(301));
+        assertThrows(SecurityException.class,
+                () -> service.authorize(command()).await().indefinitely());
+    }
+
+    @Test
     void policyNoMatchDoesNotIssueScope() {
         var service = service(ResourceQueryScopeKind.RESTRICTED, false, false, 50, NOW.plusSeconds(60));
         assertThrows(SecurityException.class,
@@ -80,7 +94,7 @@ class ResourceQueryAuthorizationServiceTest {
             boolean ownerScopeValid,
             int maxPageSize,
             Instant expiresAt) {
-        return service(kind, policyAllows, ownerScopeValid, maxPageSize, expiresAt, false);
+        return service(kind, policyAllows, ownerScopeValid, maxPageSize, expiresAt, false, true);
     }
 
     private static ResourceQueryAuthorizationService service(
@@ -90,10 +104,21 @@ class ResourceQueryAuthorizationServiceTest {
             int maxPageSize,
             Instant expiresAt,
             boolean mismatchedScope) {
+        return service(kind, policyAllows, ownerScopeValid, maxPageSize, expiresAt, mismatchedScope, true);
+    }
+
+    private static ResourceQueryAuthorizationService service(
+            ResourceQueryScopeKind kind,
+            boolean policyAllows,
+            boolean ownerScopeValid,
+            int maxPageSize,
+            Instant expiresAt,
+            boolean mismatchedScope,
+            boolean instanceScopeRequired) {
         var verified = new VerifiedPrincipalContext(PRINCIPAL, TENANT);
         CurrentPrincipalContextPort current = () -> Optional.of(verified);
         ResourceTypeRegistryPort registry = type -> Optional.of(
-                new ResourceTypeDefinition(RESOURCE_TYPE, "finance", true));
+                new ResourceTypeDefinition(RESOURCE_TYPE, "finance", instanceScopeRequired));
         ResourceQueryScopeProviderPort provider = (context, resourceType, action, pageSize) -> {
             var tenant = mismatchedScope ? TenantId.of(UUID.randomUUID()) : context.tenantId();
             var principal = mismatchedScope ? PrincipalId.of(UUID.randomUUID()) : context.principal().id();
