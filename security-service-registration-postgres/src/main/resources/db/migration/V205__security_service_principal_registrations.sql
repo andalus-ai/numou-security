@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS security_service_registration (
     revoked_at TIMESTAMPTZ,
     version BIGINT NOT NULL CHECK (version >= 0),
     CONSTRAINT uq_security_service_registration_tenant_principal UNIQUE (tenant_id, principal_id),
+    CONSTRAINT uq_security_service_registration_tenant_id UNIQUE (tenant_id, registration_id),
     CONSTRAINT ck_security_service_registration_expiry
         CHECK (expires_at IS NULL OR (expires_at > effective_at AND expires_at > created_at)),
     CONSTRAINT ck_security_service_registration_revocation
