@@ -155,3 +155,12 @@
 - The policy adapter owns scope-to-action/resource mapping, tenant/resource ownership, collection predicates, audit and fail-closed behavior. Caller-supplied required-scope strings are not authorization evidence.
 - No production workload access is enabled until a concrete trusted verifier and policy adapter plus scheduler/message/service ingress integration tests exist.
 - See `docs/architecture/SERVICE-AUTHORIZATION-BOUNDARY.md`.
+
+
+## Service authorization policy ownership
+- Security owns service-principal registration, service authorization policy and decision evidence; Identity's legacy `service_accounts` tables are migration evidence only and are not the authoritative runtime registry.
+- Never reuse Identity's human `IdentityPolicyAdapter`, `authorization_policies`, tenant roles or service-account role join as service authorization. Service scopes are not human roles.
+- Service authorization must resolve an enabled Security-owned registration by verified principal, exact tenant, issuer and audience; map delegated scopes to exact action/resource capabilities using server-owned policy; and delegate resource ownership/query predicates to the resource-owning capability.
+- Preserve Finance's company/ledger/fiscal-period scope checks independently of service tenant binding or delegated scopes.
+- Required service decision evidence must be structured and durable; never put raw credentials or credential digests in audit data. Do not overload free-form audit text for security-critical fields.
+- See `docs/architecture/SERVICE-AUTHORIZATION-POLICY-OWNERSHIP-AUDIT.md` before implementing a service policy adapter.
