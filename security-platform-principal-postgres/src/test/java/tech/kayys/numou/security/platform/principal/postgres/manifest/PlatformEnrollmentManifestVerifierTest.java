@@ -47,6 +47,17 @@ class PlatformEnrollmentManifestVerifierTest {
     }
 
     @Test
+    void rejectsManifestValidityLongerThanSevenDays() throws Exception {
+        var pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        var base = manifest("production", "nonce-long-lived");
+        var longLived = new PlatformEnrollmentManifest(1, base.keyId(), base.targetEnvironment(), base.nonce(),
+                NOW.minusSeconds(10), NOW.plus(Duration.ofDays(8)), base.evidenceRef(), base.enrollments());
+        var signed = sign(longLived, pair.getPrivate());
+        var verifier = new PlatformEnrollmentManifestVerifier(Clock.fixed(NOW, ZoneOffset.UTC), Duration.ZERO);
+        assertThrows(SecurityException.class, () -> verifier.verify(signed, pair.getPublic(), "production"));
+    }
+
+    @Test
     void canonicalSignatureIncludesNanosecondPrecision() throws Exception {
         var pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         var first = manifest("production", "nonce-5");
