@@ -165,6 +165,14 @@
 - Required service decision evidence must be structured and durable; never put raw credentials or credential digests in audit data. Do not overload free-form audit text for security-critical fields.
 - See `docs/architecture/SERVICE-AUTHORIZATION-POLICY-OWNERSHIP-AUDIT.md` before implementing a service policy adapter.
 
+
+## Service principal registration domain
+- `ServicePrincipalRegistration` is Security-owned and binds a verified `PrincipalId` to one tenant, exact issuer, service name, allow-listed audiences, lifecycle and server-owned `ServiceCapabilityGrant` set.
+- `ServiceCapabilityGrant` maps one exact delegated scope to one `ActionType` and resource type; no wildcard/prefix semantics. It does not grant a resource instance or bypass resource-owner checks.
+- Resolve registrations only from verified principal and trusted tenant context. Expected audience must come from trusted server configuration, never caller payload/header.
+- Registration lifecycle is ACTIVE/SUSPENDED/REVOKED; REVOKED is terminal. Persist transitions with optimistic version checks and database-enforced uniqueness on `(tenant_id, principal_id)`.
+- Every registration repository operation must be tenant-scoped. A uniqueness conflict is not a successful create; load and compare the existing record.
+- Domain and repository SPI do not constitute a production policy adapter or durable registry. See `docs/architecture/SERVICE-PRINCIPAL-REGISTRATION-DOMAIN.md`.
 ## Capability credential consolidation gate
 - Before extending capability credentials or implementing one-time subject-binding proofs, read `docs/M2.18-CAPABILITY-CREDENTIAL-IMPLEMENTATION-RECONCILIATION.md`.
 - The repository currently contains two overlapping credential models; the older Security SPI has a PostgreSQL adapter while the dedicated credential application modules do not yet have a PostgreSQL adapter.
