@@ -76,6 +76,8 @@ public final class ResourceQueryAuthorizationService {
                             .map(resourceScope -> {
                                 validateResourceScope(resourceScope, verified, command,
                                         definition.ownerCapability(), definition.instanceScopeRequired());
+                                // The owner scope may take time to compile; re-check policy scope at handoff.
+                                validateExpiry(policyScope.expiresAt(), clock.instant());
                                 return new AuthorizedResourceQuery(policyScope, resourceScope);
                             });
                 });
