@@ -63,6 +63,6 @@ The repository must enforce both scopes in the same database query. The policy p
 AND `( :typeWideAllow = true OR resource_id IN (:allowedResourceIds) )`
 AND `resource_id NOT IN (:deniedResourceIds)`
 
-The resource-owner scope is an additional mandatory predicate (for example ownership, assignment, visibility or lifecycle). It is not replaced by the policy expression. If the policy compiler has no type-wide ALLOW and no explicit instance ALLOW IDs, it must deny rather than issue an empty/unrestricted scope. The 10,000 explicit-ID ceiling is enforced by the SPI value object; larger policy sets require a database-native policy-scope implementation rather than an oversized IN list.
+The resource-owner scope is an additional mandatory predicate (for example ownership, assignment, visibility or lifecycle). It is not replaced by the policy expression. If the policy compiler has no type-wide ALLOW and no explicit instance ALLOW IDs, it must deny rather than issue an empty/unrestricted scope. The 10,000 explicit-ID ceiling is enforced by the SPI value object; larger policy sets must fail closed until a separate database-native policy-predicate contract is implemented rather than using an oversized IN list.
 
 The returned `AuthorizedResourceQuery` carries both independently bound scopes. Repository adapters must reject mismatched tenant, principal, resource type, action or expiry and must apply the earlier of the two expiries.
