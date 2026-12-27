@@ -1,6 +1,6 @@
 package tech.kayys.numou.security.application.authorization;
 
-import tech.kayys.numou.security.domain.authorization.ActionType;
+import tech.kayys.numou.security.domain.valueobject.ActionType;
 
 import java.util.Objects;
 
