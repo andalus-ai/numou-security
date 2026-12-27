@@ -22,7 +22,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.function.Supplier;
 
 /**
  * PostgreSQL implementation for global platform grants.
@@ -244,8 +243,16 @@ public class PostgresPlatformGrantStore implements PlatformGrantStorePort {
         }
     }
 
-    private <T> Uni<T> blocking(Supplier<T> supplier) {
-        return Uni.createFrom().item(supplier).runSubscriptionOn(Infrastructure.getDefaultWorkerPool());
+    private <T> Uni<T> blocking(SqlSupplier<T> supplier) {
+        return Uni.createFrom().item(() -> {
+            try {
+                return supplier.get();
+            } catch (RuntimeException failure) {
+                throw failure;
+            } catch (Exception failure) {
+                throw new IllegalStateException("platform grant persistence operation failed", failure);
+            }
+        }).runSubscriptionOn(Infrastructure.getDefaultWorkerPool());
     }
 
     private static Timestamp timestamp(Instant value) {
@@ -265,6 +272,11 @@ public class PostgresPlatformGrantStore implements PlatformGrantStorePort {
     @FunctionalInterface
     private interface InstanceSqlWork<T> {
         T apply(Connection connection) throws Exception;
+    }
+
+    @FunctionalInterface
+    private interface SqlSupplier<T> {
+        T get() throws Exception;
     }
 
 
