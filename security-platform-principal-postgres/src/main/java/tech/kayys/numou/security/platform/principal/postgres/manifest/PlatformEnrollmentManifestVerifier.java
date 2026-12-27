@@ -16,6 +16,7 @@ import java.util.Objects;
 /** Deterministic Ed25519 verification for offline, environment-bound manifests. */
 public final class PlatformEnrollmentManifestVerifier {
     private static final String DOMAIN = "NUMOU-PLATFORM-ENROLLMENT-MANIFEST-V1";
+    private static final Duration MAXIMUM_MANIFEST_VALIDITY = Duration.ofDays(7);
     private final Clock clock;
     private final Duration allowedClockSkew;
 
@@ -42,6 +43,9 @@ public final class PlatformEnrollmentManifestVerifier {
         Instant now = clock.instant();
         if (manifest.issuedAt().isAfter(now.plus(allowedClockSkew))) {
             throw new SecurityException("manifest issuedAt is in the future");
+        }
+        if (Duration.between(manifest.issuedAt(), manifest.expiresAt()).compareTo(MAXIMUM_MANIFEST_VALIDITY) > 0) {
+            throw new SecurityException("manifest validity exceeds seven days");
         }
         if (!manifest.expiresAt().isAfter(now)) {
             throw new SecurityException("manifest has expired");
