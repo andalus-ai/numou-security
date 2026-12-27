@@ -28,7 +28,7 @@ class ServiceAuthorizationServiceTest {
     @Test
     void verifiesWorkloadBeforeEvaluatingActionAndResourcePolicy() {
         var tenant = UUID.randomUUID();
-        var identity = identity(tenant, "accounting-api");
+        var identity = identity(tenant, "numou-accounting");
         ServiceExecutionIdentityVerifierPort verifier = (credential, expectedTenant, expectedAudience) -> {
             assertEquals("opaque-token", credential.valueForVerification());
             assertEquals(tenant, expectedTenant);

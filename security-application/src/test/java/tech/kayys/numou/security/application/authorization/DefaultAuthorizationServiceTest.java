@@ -13,6 +13,7 @@ import tech.kayys.numou.security.domain.valueobject.Decision;
 import tech.kayys.numou.security.spi.port.PolicyPort;
 import tech.kayys.numou.security.spi.port.AuthorizationServicePort;
 import tech.kayys.numou.security.spi.port.ResourceAuthorizationPort;
+import tech.kayys.numou.security.spi.port.ResourceAuthorizationRequirementPort;
 import tech.kayys.numou.security.spi.authorization.ResourceTypeDefinition;
 
 import java.util.List;
@@ -45,7 +46,7 @@ class DefaultAuthorizationServiceTest {
     @Test
     void shouldAllowWhenResourceTypeIsExplicitlyRbacOnly() {
         var authService = new DefaultAuthorizationService(
-                grantingPolicy(), null, resourceType -> false);
+                grantingPolicy(), null, (ResourceAuthorizationRequirementPort) resourceType -> false);
 
         var decision = authService.authorize(readRequest()).await().indefinitely();
 
@@ -65,7 +66,7 @@ class DefaultAuthorizationServiceTest {
     @Test
     void shouldDenyWhenResourceAuthorizationIsRequiredButEvaluatorIsMissing() {
         var authService = new DefaultAuthorizationService(
-                grantingPolicy(), null, resourceType -> true);
+                grantingPolicy(), null, (ResourceAuthorizationRequirementPort) resourceType -> true);
 
         var decision = authService.authorize(readRequest()).await().indefinitely();
 
@@ -130,7 +131,7 @@ class DefaultAuthorizationServiceTest {
         ResourceAuthorizationPort evaluator = req ->
                 Uni.createFrom().item(AccessDecision.allow("ABAC policy allowed collection access"));
         var authService = new DefaultAuthorizationService(
-                grantingPolicy(), evaluator, resourceType -> false);
+                grantingPolicy(), evaluator, (ResourceAuthorizationRequirementPort) resourceType -> false);
 
         var decision = authService.authorize(request).await().indefinitely();
 
@@ -143,7 +144,7 @@ class DefaultAuthorizationServiceTest {
         ResourceAuthorizationPort evaluator = request ->
                 Uni.createFrom().item(AccessDecision.deny("Order is locked"));
         var authService = new DefaultAuthorizationService(
-                grantingPolicy(), evaluator, resourceType -> true);
+                grantingPolicy(), evaluator, (ResourceAuthorizationRequirementPort) resourceType -> true);
 
         var decision = authService.authorize(readRequest()).await().indefinitely();
 
@@ -161,7 +162,7 @@ class DefaultAuthorizationServiceTest {
             return Uni.createFrom().item(AccessDecision.allow("allowed"));
         };
         var authService = new DefaultAuthorizationService(
-                denyingPolicy, evaluator, resourceType -> true);
+                denyingPolicy, evaluator, (ResourceAuthorizationRequirementPort) resourceType -> true);
 
         var decision = authService.authorize(request).await().indefinitely();
 
@@ -178,7 +179,7 @@ class DefaultAuthorizationServiceTest {
         var authService = new DefaultAuthorizationService(
                 (p, t) -> Uni.createFrom().item(Set.of(Permission.of(RESOURCE, "read"))),
                 req -> Uni.createFrom().item(AccessDecision.allow("must not run")),
-                resourceType -> true);
+                (ResourceAuthorizationRequirementPort) resourceType -> true);
 
         var decision = authService.authorize(request).await().indefinitely();
 
@@ -189,7 +190,7 @@ class DefaultAuthorizationServiceTest {
     void shouldFailClosedWhenRequirementPolicyFails() {
         var authService = new DefaultAuthorizationService(
                 grantingPolicy(), request -> Uni.createFrom().item(AccessDecision.allow("allowed")),
-                resourceType -> { throw new IllegalStateException("policy store unavailable"); });
+                (ResourceAuthorizationRequirementPort) resourceType -> { throw new IllegalStateException("policy store unavailable"); });
 
         assertThrows(IllegalStateException.class,
                 () -> authService.authorize(readRequest()).await().indefinitely());
@@ -200,7 +201,7 @@ class DefaultAuthorizationServiceTest {
         var authService = new DefaultAuthorizationService(
                 grantingPolicy(),
                 request -> Uni.createFrom().failure(new IllegalStateException("resource policy unavailable")),
-                resourceType -> true);
+                (ResourceAuthorizationRequirementPort) resourceType -> true);
 
         assertThrows(IllegalStateException.class,
                 () -> authService.authorize(readRequest()).await().indefinitely());
