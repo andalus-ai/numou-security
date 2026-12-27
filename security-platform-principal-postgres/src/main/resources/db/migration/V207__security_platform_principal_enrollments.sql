@@ -59,6 +59,28 @@ CREATE TABLE security_platform_enrollment_manifest_import (
     imported_enrollment_count INTEGER NOT NULL CHECK (imported_enrollment_count >= 0)
 );
 
+
+CREATE TABLE security_platform_principal_enrollment_audit (
+    audit_id UUID PRIMARY KEY,
+    enrollment_id UUID NOT NULL
+        REFERENCES security_platform_principal_enrollment(enrollment_id) ON DELETE RESTRICT,
+    aggregate_version BIGINT NOT NULL CHECK (aggregate_version >= 0),
+    action VARCHAR(32) NOT NULL
+        CHECK (action IN ('ENROLLMENT_REGISTERED', 'ENROLLMENT_ACTIVATED', 'ENROLLMENT_SUSPENDED', 'ENROLLMENT_REVOKED')),
+    actor_principal_id UUID,
+    actor_issuer VARCHAR(512),
+    actor_authenticated_at TIMESTAMPTZ,
+    actor_evidence_ref VARCHAR(512),
+    evidence_ref VARCHAR(512) NOT NULL CHECK (length(btrim(evidence_ref)) > 0),
+    reason VARCHAR(2000) NOT NULL CHECK (length(btrim(reason)) > 0),
+    occurred_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT ck_security_platform_enrollment_audit_actor
+        CHECK ((actor_principal_id IS NULL AND actor_issuer IS NULL
+                    AND actor_authenticated_at IS NULL AND actor_evidence_ref IS NULL)
+            OR (actor_principal_id IS NOT NULL AND actor_issuer IS NOT NULL
+                    AND actor_authenticated_at IS NOT NULL AND actor_evidence_ref IS NOT NULL))
+);
+
 CREATE TABLE security_platform_principal_enrollment_outbox (
     event_id UUID PRIMARY KEY,
     enrollment_id UUID NOT NULL
@@ -132,6 +154,22 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER security_platform_enrollment_event_no_mutation
     BEFORE UPDATE OR DELETE ON security_platform_principal_enrollment_event
     FOR EACH ROW EXECUTE FUNCTION security_platform_enrollment_event_immutable();
+
+CREATE TRIGGER security_platform_enrollment_event_no_truncate
+    BEFORE TRUNCATE ON security_platform_principal_enrollment_event
+    FOR EACH STATEMENT EXECUTE FUNCTION security_platform_enrollment_event_immutable();
+
+CREATE TRIGGER security_platform_enrollment_audit_no_mutation
+    BEFORE UPDATE OR DELETE ON security_platform_principal_enrollment_audit
+    FOR EACH ROW EXECUTE FUNCTION security_platform_enrollment_event_immutable();
+
+CREATE TRIGGER security_platform_enrollment_audit_no_truncate
+    BEFORE TRUNCATE ON security_platform_principal_enrollment_audit
+    FOR EACH STATEMENT EXECUTE FUNCTION security_platform_enrollment_event_immutable();
+
+CREATE TRIGGER security_platform_enrollment_manifest_no_truncate
+    BEFORE TRUNCATE ON security_platform_enrollment_manifest_import
+    FOR EACH STATEMENT EXECUTE FUNCTION security_platform_enrollment_event_immutable();
 
 CREATE TRIGGER security_platform_enrollment_outbox_no_delete
     BEFORE DELETE ON security_platform_principal_enrollment_outbox
