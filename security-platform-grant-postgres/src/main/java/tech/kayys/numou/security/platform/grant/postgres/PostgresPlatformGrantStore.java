@@ -224,32 +224,6 @@ public class PostgresPlatformGrantStore implements PlatformGrantStorePort {
                 rows.getLong("version"));
     }
 
-    private static <T> T inTransaction(SqlWork<T> work) throws SQLException {
-        try (Connection connection = currentDataSource.get().getConnection()) {
-            connection.setAutoCommit(false);
-            try {
-                T result = work.apply(connection);
-                connection.commit();
-                return result;
-            } catch (Exception failure) {
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackFailure) {
-                    failure.addSuppressed(rollbackFailure);
-                }
-                if (failure instanceof SQLException sqlFailure) throw sqlFailure;
-                if (failure instanceof RuntimeException runtimeFailure) throw runtimeFailure;
-                throw new SQLException("platform grant transaction failed", failure);
-            }
-        }
-    }
-
-    /*
-     * The transaction helper is invoked only through withDataSource; this holder
-     * avoids threading DataSource through every small SQL callback.
-     */
-    private static final ThreadLocal<DataSource> currentDataSource = new ThreadLocal<>();
-
     private <T> T inTransaction(InstanceSqlWork<T> work) throws SQLException {
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
@@ -293,8 +267,5 @@ public class PostgresPlatformGrantStore implements PlatformGrantStorePort {
         T apply(Connection connection) throws Exception;
     }
 
-    @FunctionalInterface
-    private interface SqlWork<T> {
-        T apply(Connection connection) throws SQLException;
-    }
+
 }
