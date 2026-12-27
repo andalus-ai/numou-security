@@ -1,6 +1,7 @@
 package tech.kayys.numou.security.platform.principal.postgres.manifest;
 
 import java.time.Instant;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -25,13 +26,13 @@ public record PlatformEnrollmentManifest(
 
     public PlatformEnrollmentManifest {
         if (schemaVersion != 1) throw new IllegalArgumentException("unsupported manifest schema version");
-        keyId = required(keyId, "keyId");
-        targetEnvironment = required(targetEnvironment, "targetEnvironment");
-        nonce = required(nonce, "nonce");
+        keyId = bounded(keyId, "keyId", 256);
+        targetEnvironment = bounded(targetEnvironment, "targetEnvironment", 128);
+        nonce = bounded(nonce, "nonce", 256);
         issuedAt = Objects.requireNonNull(issuedAt, "issuedAt is required");
         expiresAt = Objects.requireNonNull(expiresAt, "expiresAt is required");
         if (!expiresAt.isAfter(issuedAt)) throw new IllegalArgumentException("expiresAt must be after issuedAt");
-        evidenceRef = required(evidenceRef, "evidenceRef");
+        evidenceRef = bounded(evidenceRef, "evidenceRef", 512);
         enrollments = List.copyOf(Objects.requireNonNull(enrollments, "enrollments is required"));
         if (enrollments.isEmpty()) throw new IllegalArgumentException("manifest must contain at least one enrollment");
         if (enrollments.size() > 500) throw new IllegalArgumentException("manifest exceeds 500 enrollments");
@@ -63,8 +64,9 @@ public record PlatformEnrollmentManifest(
         public EnrollmentEntry {
             Objects.requireNonNull(enrollmentId, "enrollmentId is required");
             Objects.requireNonNull(principalId, "principalId is required");
-            issuer = required(issuer, "issuer");
-            subject = required(subject, "subject");
+            issuer = bounded(issuer, "issuer", 512);
+            if (!URI.create(issuer).isAbsolute()) throw new IllegalArgumentException("issuer must be an absolute URI");
+            subject = bounded(subject, "subject", 512);
             allowedAudiences = List.copyOf(Objects.requireNonNull(allowedAudiences, "allowedAudiences is required"));
             if (allowedAudiences.isEmpty() || allowedAudiences.size() > 32) {
                 throw new IllegalArgumentException("each enrollment requires 1..32 audiences");
@@ -74,18 +76,20 @@ public record PlatformEnrollmentManifest(
                     || allowedAudiences.stream().anyMatch(String::isBlank)) {
                 throw new IllegalArgumentException("audiences must be unique, non-blank and sorted");
             }
-            requiredAuthenticationStrength = required(requiredAuthenticationStrength, "requiredAuthenticationStrength");
+            requiredAuthenticationStrength = bounded(requiredAuthenticationStrength, "requiredAuthenticationStrength", 128);
             effectiveAt = Objects.requireNonNull(effectiveAt, "effectiveAt is required");
             if (expiresAt != null && !expiresAt.isAfter(effectiveAt)) {
                 throw new IllegalArgumentException("enrollment expiresAt must be after effectiveAt");
             }
-            evidenceRef = required(evidenceRef, "evidenceRef");
+            evidenceRef = bounded(evidenceRef, "evidenceRef", 512);
         }
     }
 
-    private static String required(String value, String field) {
+    private static String bounded(String value, String field, int maxLength) {
         Objects.requireNonNull(value, field + " is required");
-        if (value.isBlank() || value.length() > 4096) throw new IllegalArgumentException(field + " is blank or too long");
+        if (value.isBlank() || value.length() > maxLength) {
+            throw new IllegalArgumentException(field + " is blank or exceeds " + maxLength + " characters");
+        }
         return value;
     }
 }
