@@ -48,7 +48,7 @@ class PostgresServicePrincipalRegistrationRepositoryTest {
     void persistsAggregateAndTransactionalOutbox() throws Exception {
         var value = registration(tenant, UUID.randomUUID());
         assertThat(repository.createIfAbsent(value).await().indefinitely()).isTrue();
-        var loaded = repository.findByPrincipal(TenantId.of(tenant), PrincipalId.of(principal))
+        var loaded = repository.findByPrincipal(TenantId.of(tenant), value.principalId())
                 .await().indefinitely().orElseThrow();
         assertThat(loaded).isEqualTo(value);
         try (var connection = adminDataSource().getConnection();
@@ -78,9 +78,9 @@ class PostgresServicePrincipalRegistrationRepositoryTest {
         var second = registration(otherTenant, first.principalId().value());
         assertThat(repository.createIfAbsent(first).await().indefinitely()).isTrue();
         assertThat(otherRepository.createIfAbsent(second).await().indefinitely()).isTrue();
-        assertThat(repository.findByPrincipal(TenantId.of(tenant), PrincipalId.of(principal))
+        assertThat(repository.findByPrincipal(TenantId.of(tenant), first.principalId())
                 .await().indefinitely()).isPresent();
-        assertThat(otherRepository.findByPrincipal(TenantId.of(otherTenant), PrincipalId.of(principal))
+        assertThat(otherRepository.findByPrincipal(TenantId.of(otherTenant), second.principalId())
                 .await().indefinitely()).isPresent();
         assertThat(repository.findById(TenantId.of(tenant), second.id()).await().indefinitely()).isEmpty();
     }
