@@ -124,7 +124,7 @@ class ResourceQueryAuthorizationServiceTest {
             var principal = mismatchedScope ? PrincipalId.of(UUID.randomUUID()) : context.principal().id();
             var actualKind = ownerScopeValid ? kind : ResourceQueryScopeKind.TENANT;
             return Uni.createFrom().item(new ResourceQueryScope(
-                    UUID.randomUUID(), tenant, principal, resourceType, action, actualKind, maxPageSize, expiresAt));
+                    UUID.randomUUID(), tenant, principal, resourceType, "finance", action, actualKind, maxPageSize, expiresAt));
         };
         var policies = policyAllows ? List.of(policy(PolicyEffect.ALLOW)) : List.<AuthorizationPolicy>of();
         PolicyEvaluationService policyService = new PolicyEvaluationService(
