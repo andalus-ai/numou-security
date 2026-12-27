@@ -81,7 +81,7 @@ public final class ResourceQueryAuthorizationService {
                                     new IllegalStateException("Resource query scope provider returned null"))
                             .map(scope -> {
                                 validateScope(scope, verified, command,
-                                        definition.instanceScopeRequired(), evaluatedAt);
+                                        definition.ownerCapability(), definition.instanceScopeRequired(), clock.instant());
                                 return scope;
                             });
                 });
@@ -91,6 +91,7 @@ public final class ResourceQueryAuthorizationService {
             ResourceQueryScope scope,
             VerifiedPrincipalContext verified,
             ResourceQueryAuthorizationCommand command,
+            String ownerCapability,
             boolean instanceScopeRequired,
             Instant evaluatedAt) {
         if (scope == null) {
@@ -99,6 +100,7 @@ public final class ResourceQueryAuthorizationService {
         if (!scope.tenantId().equals(verified.tenantId())
                 || !scope.principalId().equals(verified.principal().id())
                 || !scope.resourceType().equals(command.resourceType())
+                || !scope.ownerCapability().equals(ownerCapability)
                 || scope.action() != command.action()) {
             throw new SecurityException("Resource query scope does not match verified request context");
         }
