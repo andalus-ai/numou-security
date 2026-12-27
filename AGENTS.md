@@ -164,3 +164,8 @@
 - Preserve Finance's company/ledger/fiscal-period scope checks independently of service tenant binding or delegated scopes.
 - Required service decision evidence must be structured and durable; never put raw credentials or credential digests in audit data. Do not overload free-form audit text for security-critical fields.
 - See `docs/architecture/SERVICE-AUTHORIZATION-POLICY-OWNERSHIP-AUDIT.md` before implementing a service policy adapter.
+
+## Capability credential consolidation gate
+- Before extending capability credentials or implementing one-time subject-binding proofs, read `docs/M2.18-CAPABILITY-CREDENTIAL-IMPLEMENTATION-RECONCILIATION.md`.
+- The repository currently contains two overlapping credential models; the older Security SPI has a PostgreSQL adapter while the dedicated credential application modules do not yet have a PostgreSQL adapter.
+- Do not add a third credential implementation, duplicate V203 storage, or claim single-use semantics until the canonical contract, persistence adapter and same-transaction binding integration are implemented and tested.
