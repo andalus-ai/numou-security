@@ -103,7 +103,7 @@ public class PostgresServicePrincipalRegistrationRepository implements ServicePr
             String sql = """
                     UPDATE security_service_registration
                     SET status=?, updated_at=?, revoked_at=?, version=?
-                    WHERE tenant_id=? AND registration_id=? AND version=? AND status <> 'REVOKED'
+                    WHERE tenant_id=? AND registration_id=? AND version=? AND status <> 'REVOKED' AND updated_at <= ?
                     """;
             int updated;
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -114,6 +114,7 @@ public class PostgresServicePrincipalRegistrationRepository implements ServicePr
                 statement.setObject(5, tenantId.value());
                 statement.setObject(6, registration.id());
                 statement.setLong(7, expectedVersion);
+                statement.setTimestamp(8, Timestamp.from(registration.updatedAt()));
                 updated = statement.executeUpdate();
             }
             if (updated == 0) return false;
@@ -274,7 +275,8 @@ public class PostgresServicePrincipalRegistrationRepository implements ServicePr
                 return result;
             } catch (Exception failure) {
                 try { connection.rollback(); } catch (SQLException rollback) { failure.addSuppressed(rollback); }
-                throw failure;
+                if (failure instanceof RuntimeException runtime) throw runtime;
+                throw new SQLException("Transactional service registration operation failed", failure);
             } finally {
                 connection.setAutoCommit(autoCommit);
             }
