@@ -44,3 +44,7 @@ Not yet implemented in this milestone:
 - Survey's concrete `CredentialMaterialPort` adapter.
 
 Therefore these contracts are not yet a production-ready credential provider. Do not enable Survey respondent endpoints or any other capability-credential consumer until the adapters and integration tests are complete.
+
+## Implementation reconciliation notice
+
+The current repository contains both the older `security-domain/security-spi` capability credential API and the newer dedicated `security-capability-credential-*` modules. The existing PostgreSQL adapter still implements the older API; the dedicated application service has no PostgreSQL adapter. The models are not yet consolidated. See [M2.18 implementation reconciliation audit](M2.18-CAPABILITY-CREDENTIAL-IMPLEMENTATION-RECONCILIATION.md) before extending either path. In particular, neither current path provides atomic single-use consumption suitable for principal-subject binding.

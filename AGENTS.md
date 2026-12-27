@@ -138,11 +138,11 @@
 
 
 ## Principal-to-subject binding lifecycle
-- Security owns the principal-to-canonical-subject association; Identity remains authoritative for Person/Organization existence and subject proof issuance/consumption.
+- Security owns principals, binding lifecycle, and binding challenge/proof issuance, delivery orchestration, verification, single-use consumption and audit. Identity owns canonical Person/Organization subjects and subject lookup; it does not own authentication or verification challenges/proofs. Core/Tenancy owns tenant membership.
 - A binding is association metadata only. It grants no tenant membership, organization representation, role, delegated authority or resource access.
 - Create bindings only from `CurrentPrincipalContextPort.require()`; never accept principal or tenant IDs from request payloads.
-- Self-service binding requires a verified HUMAN principal in the already verified tenant and a one-time Identity-issued proof bound to the exact tenant, subject ID and subject type.
-- The Identity verifier must consume the proof atomically, enforce expiry and single-use, and return the verified tenant/subject/type. Missing, mismatched, expired, replayed or unavailable proof verification fails closed.
+- Self-service binding requires a verified HUMAN principal in the already verified tenant and a one-time Security-issued proof bound to the exact tenant, principal, subject ID, subject type and binding purpose. A proof demonstrates control of an approved verification channel; it does not establish legal representation of an Organization.
+- Security must atomically consume the proof in the same local transaction that creates the binding, audit record and outbox event. Identity subject lookup is a separate read and must not consume Security proof material. Missing, mismatched, expired, replayed or unavailable proof verification fails closed.
 - Never attach a subject merely because the caller knows its UUID. Do not infer bindings from UUID equality, usernames, email, phone, OIDC `sub`, or profile similarity.
 - Persist only proof reference/verification evidence; never persist or log the raw one-time proof.
 - Binding persistence must enforce tenant-scoped exact-tuple idempotency and optimistic versioned revocation. Audit/outbox records must be transactional with persistence.
@@ -182,3 +182,7 @@
 - Updates require `incoming.version = expectedVersion + 1`, match the stored version, and must never transition a REVOKED row. A failed optimistic update returns false without child-row or outbox changes.
 - Keep audience and capability grants normalized and constrained by tenant/registration composite foreign keys. Do not encode authorization grants in opaque JSON blobs.
 - See `docs/architecture/SERVICE-PRINCIPAL-REGISTRATION-POSTGRES.md` for adapter and integration-test guarantees.
+## Capability credential consolidation gate
+- Before extending capability credentials or implementing one-time subject-binding proofs, read `docs/M2.18-CAPABILITY-CREDENTIAL-IMPLEMENTATION-RECONCILIATION.md`.
+- The repository currently contains two overlapping credential models; the older Security SPI has a PostgreSQL adapter while the dedicated credential application modules do not yet have a PostgreSQL adapter.
+- Do not add a third credential implementation, duplicate V203 storage, or claim single-use semantics until the canonical contract, persistence adapter and same-transaction binding integration are implemented and tested.

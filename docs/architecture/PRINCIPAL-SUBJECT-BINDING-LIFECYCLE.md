@@ -1,30 +1,27 @@
 # Principal-to-subject binding lifecycle
 
-## Ownership
-Security owns the association between a verified authentication principal and an Identity-owned canonical subject. Identity remains authoritative for canonical Person/Organization subjects and for verifying a subject's existence and legitimate tenant association. Core/Tenancy membership remains independent.
+Security owns principals, binding lifecycle, and binding proof issuance, verification and single-use consumption. Identity owns canonical Person/Organization subjects and subject lookup. Core/Tenancy owns tenant lifecycle, membership and verified tenant context.
 
-A binding grants no role, tenant membership, organization representation, delegated authority or resource access.
+A binding is scoped to a verified tenant context. It grants no membership, role, organization representation, delegated authority or resource access.
 
-## Bind flow
-1. Read principal and tenant only from `CurrentPrincipalContextPort.require()`; never accept either from a request body.
-2. Require a HUMAN principal with membership in the verified tenant. This is a precondition to self-service association, not an authorization grant.
-3. Require a one-time Identity-issued binding proof, then ask the Identity-owned `CanonicalSubjectBindingVerifierPort` adapter to validate the proof, subject existence/type and legitimate tenant association. The proof must be tenant- and subject-bound, short-lived, single-use and never persisted or logged by Security.
-4. Reject verifier responses whose tenant, subject ID or type differs from the requested values.
-5. Persist through `createIfAbsent`, atomically unique on tenant/principal/subject type/subject ID.
-6. Missing context, service/platform principal, tenant mismatch or verifier failure denies/fails closed.
+## Bind invariants
 
-## Revoke flow
-- Find by verified tenant and binding ID; only the owning principal may use this self-service revoke path.
-- Revoke idempotently using optimistic version compare-and-set.
-- Persistence must include tenant predicates on both lookup and update.
-- Administrative linking/revocation is a separate privileged use case and must be authorized explicitly.
+- Derive principal and tenant only from `CurrentPrincipalContextPort.require()`.
+- Self-service binding requires a verified HUMAN principal in the verified tenant.
+- Resolve the canonical subject through an Identity-owned read-only contract; do not send Security proof material to Identity.
+- Bind a Security-issued proof to the exact tenant, principal, subject ID/type, purpose and operation.
+- Consume proof, create binding, append audit evidence and insert outbox event in one Security database transaction.
+- Enforce tenant-scoped uniqueness, retry idempotency and optimistic concurrency.
+- A proof of control over an Organization contact channel does not establish legal representative authority.
+- Fail closed on missing context, mismatches, expiry, replay, unavailable policy or persistence infrastructure.
 
-## Contract compatibility
-The stable subject type codes are `person` and `organization`, aligned with the proposed Identity `CanonicalSubjectReference` contract. This Security code does not depend on that PR's artifact while it remains unpublished. Once released, boundary adapters should map the contract explicitly. Do not add Security-domain dependencies on Identity domain.
+## Revoke invariants
 
-## Non-goals
-- No UUID, username, email, phone, OIDC `sub` or profile-based inference. A caller cannot attach an arbitrary Person/Organization merely by knowing its UUID; Identity must issue and consume a one-time proof.
-- No mapping of Identity `UserId` or Core/Tenancy `UserRef`.
-- No implied membership, representative authority, role or resource permission.
-- No direct Security dependency on Identity implementation modules.
-- No PostgreSQL adapter/migration is included. That follow-up must add tenant-scoped uniqueness, optimistic updates, transactional audit/outbox and race/integration tests.
+- Resolve by verified tenant and binding ID.
+- Only the owning principal may use self-service revocation.
+- Use tenant-scoped optimistic compare-and-set; repeated revocation is idempotent.
+- Administrative linking/revocation requires a separate explicitly authorized use case.
+
+## Detailed contract and transaction design
+
+See [Principal-to-subject binding proof ownership and atomicity](PRINCIPAL-SUBJECT-BINDING-PROOF-OWNERSHIP-AND-ATOMICITY.md) for the proof ownership correction, cross-capability transaction boundary, retry/replay requirements, Organization representation constraints and the required SPI split.
