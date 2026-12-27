@@ -11,7 +11,7 @@ The Security SPI exposes four explicit types:
 - `VerifiedPlatformPrincipalContext`: authenticated platform actor provenance, including explicit PLATFORM kind, issuer, authentication time and evidence reference.
 - `CurrentPlatformPrincipalContextPort`: read-only access to a context established by a dedicated trusted platform authentication boundary.
 - `PlatformAccessRequest`: exact permission/resource tuple with no tenant field.
-- `PlatformAuthorizationPort`: evaluates the tuple against explicit platform grants and returns the existing `AccessDecision`.
+- `PlatformAuthorizationPort`: evaluates the tuple against explicit platform grants and returns the existing `AccessDecision`. Its implementation obtains actor identity internally from the trusted context port; callers cannot pass an actor context.
 
 The platform context rejects HUMAN and SERVICE principals. Empty membership is never sufficient to create platform authority. The request accepts no tenant, role, grant, or caller-supplied current identity.
 
