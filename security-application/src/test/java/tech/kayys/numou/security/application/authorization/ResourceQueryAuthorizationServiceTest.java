@@ -3,9 +3,11 @@ package tech.kayys.numou.security.application.authorization;
 import io.smallrye.mutiny.Uni;
 import org.junit.jupiter.api.Test;
 import tech.kayys.numou.foundation.domain.tenant.TenantId;
-import tech.kayys.numou.security.domain.authorization.*;
+import tech.kayys.numou.security.domain.authorization.Permission;
+import tech.kayys.numou.security.domain.authorization.Principal;
 import tech.kayys.numou.security.domain.identifier.PrincipalId;
 import tech.kayys.numou.security.domain.policy.*;
+import tech.kayys.numou.security.domain.valueobject.ActionType;
 import tech.kayys.numou.security.spi.authorization.ResourceTypeDefinition;
 import tech.kayys.numou.security.spi.context.VerifiedPrincipalContext;
 import tech.kayys.numou.security.spi.port.*;
@@ -31,7 +33,6 @@ class ResourceQueryAuthorizationServiceTest {
     @Test
     void requiresRestrictedScopeForInstanceScopedResourceTypes() {
         var service = service(ResourceQueryScopeKind.TENANT, true, true, 50, NOW.plusSeconds(60));
-
         assertThrows(SecurityException.class,
                 () -> service.authorize(command()).await().indefinitely());
     }
@@ -39,9 +40,7 @@ class ResourceQueryAuthorizationServiceTest {
     @Test
     void issuesScopeOnlyWhenOwnerScopeAndGeneralPolicyBothAllow() {
         var service = service(ResourceQueryScopeKind.RESTRICTED, true, true, 50, NOW.plusSeconds(60));
-
         var scope = service.authorize(command()).await().indefinitely();
-
         assertEquals(TENANT, scope.tenantId());
         assertEquals(PRINCIPAL.id(), scope.principalId());
         assertEquals(ResourceQueryScopeKind.RESTRICTED, scope.kind());
@@ -50,7 +49,6 @@ class ResourceQueryAuthorizationServiceTest {
     @Test
     void rejectsScopeForDifferentTenantOrPrincipal() {
         var service = service(ResourceQueryScopeKind.RESTRICTED, true, true, 50, NOW.plusSeconds(60), true);
-
         assertThrows(SecurityException.class,
                 () -> service.authorize(command()).await().indefinitely());
     }
@@ -58,7 +56,6 @@ class ResourceQueryAuthorizationServiceTest {
     @Test
     void rejectsPageSizeAboveScopeMaximum() {
         var service = service(ResourceQueryScopeKind.RESTRICTED, true, true, 10, NOW.plusSeconds(60));
-
         assertThrows(SecurityException.class,
                 () -> service.authorize(command()).await().indefinitely());
     }
@@ -66,7 +63,6 @@ class ResourceQueryAuthorizationServiceTest {
     @Test
     void rejectsExpiredScope() {
         var service = service(ResourceQueryScopeKind.RESTRICTED, true, true, 50, NOW);
-
         assertThrows(SecurityException.class,
                 () -> service.authorize(command()).await().indefinitely());
     }
@@ -74,7 +70,6 @@ class ResourceQueryAuthorizationServiceTest {
     @Test
     void policyNoMatchDoesNotIssueScope() {
         var service = service(ResourceQueryScopeKind.RESTRICTED, false, false, 50, NOW.plusSeconds(60));
-
         assertThrows(SecurityException.class,
                 () -> service.authorize(command()).await().indefinitely());
     }
