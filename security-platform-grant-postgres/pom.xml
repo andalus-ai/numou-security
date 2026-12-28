@@ -12,7 +12,6 @@
   <dependencies>
     <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-domain</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-spi</artifactId><version>${project.version}</version></dependency>
-    <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-domain</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>io.smallrye.reactive</groupId><artifactId>mutiny</artifactId></dependency>
     <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-agroal</artifactId></dependency>
     <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-jdbc-postgresql</artifactId></dependency>
