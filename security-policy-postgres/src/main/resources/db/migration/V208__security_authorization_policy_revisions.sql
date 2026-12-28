@@ -84,14 +84,20 @@ CREATE INDEX IF NOT EXISTS ix_auth_policy_outbox_pending
     WHERE published_at IS NULL;
 
 
-CREATE OR REPLACE FUNCTION security_auth_policy_revision_insert_guard() RETURNS trigger AS $
+CREATE OR REPLACE FUNCTION security_auth_policy_truncate_guard() RETURNS trigger AS $
+BEGIN
+    RAISE EXCEPTION 'authorization policy history cannot be truncated';
+END;
+$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION security_auth_policy_revision_insert_guard() RETURNS trigger AS $$
 BEGIN
     IF NEW.status <> 'DRAFT' THEN
         RAISE EXCEPTION 'authorization policy revisions must be created as DRAFT';
     END IF;
     RETURN NEW;
 END;
-$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS trg_auth_policy_revision_insert_guard ON security_authorization_policy_revisions;
 CREATE TRIGGER trg_auth_policy_revision_insert_guard
     BEFORE INSERT ON security_authorization_policy_revisions
@@ -128,7 +134,7 @@ CREATE TRIGGER trg_auth_policy_revision_no_truncate
     BEFORE TRUNCATE ON security_authorization_policy_revisions
     FOR EACH STATEMENT EXECUTE FUNCTION security_auth_policy_truncate_guard();
 
-CREATE OR REPLACE FUNCTION security_auth_policy_rule_insert_guard() RETURNS trigger AS $
+CREATE OR REPLACE FUNCTION security_auth_policy_rule_insert_guard() RETURNS trigger AS $$
 DECLARE parent_status VARCHAR(16);
 BEGIN
     SELECT status INTO parent_status
@@ -139,7 +145,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS trg_auth_policy_rule_insert_guard ON security_authorization_policy_rules;
 CREATE TRIGGER trg_auth_policy_rule_insert_guard
     BEFORE INSERT ON security_authorization_policy_rules
@@ -159,17 +165,12 @@ CREATE TRIGGER trg_auth_policy_rule_no_truncate
     BEFORE TRUNCATE ON security_authorization_policy_rules
     FOR EACH STATEMENT EXECUTE FUNCTION security_auth_policy_truncate_guard();
 
-CREATE OR REPLACE FUNCTION security_auth_policy_event_immutable() RETURNS trigger AS $
+CREATE OR REPLACE FUNCTION security_auth_policy_event_immutable() RETURNS trigger AS $$
 BEGIN
     RAISE EXCEPTION 'authorization policy lifecycle events are append-only';
 END;
-$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;
 
-CREATE OR REPLACE FUNCTION security_auth_policy_truncate_guard() RETURNS trigger AS $
-BEGIN
-    RAISE EXCEPTION 'authorization policy history cannot be truncated';
-END;
-$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS trg_auth_policy_event_immutable ON security_authorization_policy_events;
 CREATE TRIGGER trg_auth_policy_event_immutable
     BEFORE UPDATE OR DELETE ON security_authorization_policy_events
@@ -177,6 +178,11 @@ CREATE TRIGGER trg_auth_policy_event_immutable
 DROP TRIGGER IF EXISTS trg_auth_policy_event_no_truncate ON security_authorization_policy_events;
 CREATE TRIGGER trg_auth_policy_event_no_truncate
     BEFORE TRUNCATE ON security_authorization_policy_events
+    FOR EACH STATEMENT EXECUTE FUNCTION security_auth_policy_truncate_guard();
+
+DROP TRIGGER IF EXISTS trg_auth_policy_outbox_no_truncate ON security_authorization_policy_outbox;
+CREATE TRIGGER trg_auth_policy_outbox_no_truncate
+    BEFORE TRUNCATE ON security_authorization_policy_outbox
     FOR EACH STATEMENT EXECUTE FUNCTION security_auth_policy_truncate_guard();
 
 -- Every table is protected by the trusted transaction-local tenant setting.
