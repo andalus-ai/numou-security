@@ -53,7 +53,12 @@ public class HmacSha256CredentialDigestAdapter implements CredentialDigestPort {
             input = canonicalInput(keyVersion, secret, credentialId, purpose, resource);
             Mac mac = Mac.getInstance(HMAC);
             mac.init(new SecretKeySpec(key, HMAC));
-            return new CredentialDigest(mac.doFinal(input));
+            byte[] output = mac.doFinal(input);
+            try {
+                return new CredentialDigest(output);
+            } finally {
+                Arrays.fill(output, (byte) 0);
+            }
         } catch (GeneralSecurityException | IOException e) {
             throw new IllegalStateException("capability credential digest operation failed", e);
         } finally {
