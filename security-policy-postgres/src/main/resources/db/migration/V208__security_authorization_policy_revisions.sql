@@ -83,6 +83,19 @@ CREATE INDEX IF NOT EXISTS ix_auth_policy_outbox_pending
     ON security_authorization_policy_outbox (occurred_at, event_id)
     WHERE published_at IS NULL;
 
+CREATE OR REPLACE FUNCTION security_auth_policy_revision_insert_guard() RETURNS trigger AS $
+BEGIN
+    IF NEW.status <> 'DRAFT' THEN
+        RAISE EXCEPTION 'authorization policy revisions must be created as DRAFT';
+    END IF;
+    RETURN NEW;
+END;
+$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS trg_auth_policy_revision_insert_guard ON security_authorization_policy_revisions;
+CREATE TRIGGER trg_auth_policy_revision_insert_guard
+    BEFORE INSERT ON security_authorization_policy_revisions
+    FOR EACH ROW EXECUTE FUNCTION security_auth_policy_revision_insert_guard();
+
 CREATE OR REPLACE FUNCTION security_auth_policy_revision_guard() RETURNS trigger AS $$
 BEGIN
     IF TG_OP = 'DELETE' THEN
@@ -109,6 +122,27 @@ DROP TRIGGER IF EXISTS trg_auth_policy_revision_guard ON security_authorization_
 CREATE TRIGGER trg_auth_policy_revision_guard
     BEFORE UPDATE OR DELETE ON security_authorization_policy_revisions
     FOR EACH ROW EXECUTE FUNCTION security_auth_policy_revision_guard();
+DROP TRIGGER IF EXISTS trg_auth_policy_revision_no_truncate ON security_authorization_policy_revisions;
+CREATE TRIGGER trg_auth_policy_revision_no_truncate
+    BEFORE TRUNCATE ON security_authorization_policy_revisions
+    FOR EACH STATEMENT EXECUTE FUNCTION security_auth_policy_revision_guard();
+
+CREATE OR REPLACE FUNCTION security_auth_policy_rule_insert_guard() RETURNS trigger AS $
+DECLARE parent_status VARCHAR(16);
+BEGIN
+    SELECT status INTO parent_status
+    FROM security_authorization_policy_revisions
+    WHERE tenant_id = NEW.tenant_id AND policy_id = NEW.policy_id AND revision = NEW.revision;
+    IF parent_status IS DISTINCT FROM 'DRAFT' THEN
+        RAISE EXCEPTION 'rules can only be inserted for a DRAFT authorization policy revision';
+    END IF;
+    RETURN NEW;
+END;
+$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS trg_auth_policy_rule_insert_guard ON security_authorization_policy_rules;
+CREATE TRIGGER trg_auth_policy_rule_insert_guard
+    BEFORE INSERT ON security_authorization_policy_rules
+    FOR EACH ROW EXECUTE FUNCTION security_auth_policy_rule_insert_guard();
 
 CREATE OR REPLACE FUNCTION security_auth_policy_rule_immutable() RETURNS trigger AS $$
 BEGIN
@@ -119,6 +153,10 @@ DROP TRIGGER IF EXISTS trg_auth_policy_rule_immutable ON security_authorization_
 CREATE TRIGGER trg_auth_policy_rule_immutable
     BEFORE UPDATE OR DELETE ON security_authorization_policy_rules
     FOR EACH ROW EXECUTE FUNCTION security_auth_policy_rule_immutable();
+DROP TRIGGER IF EXISTS trg_auth_policy_rule_no_truncate ON security_authorization_policy_rules;
+CREATE TRIGGER trg_auth_policy_rule_no_truncate
+    BEFORE TRUNCATE ON security_authorization_policy_rules
+    FOR EACH STATEMENT EXECUTE FUNCTION security_auth_policy_rule_immutable();
 
 CREATE OR REPLACE FUNCTION security_auth_policy_event_immutable() RETURNS trigger AS $$
 BEGIN
@@ -129,6 +167,10 @@ DROP TRIGGER IF EXISTS trg_auth_policy_event_immutable ON security_authorization
 CREATE TRIGGER trg_auth_policy_event_immutable
     BEFORE UPDATE OR DELETE ON security_authorization_policy_events
     FOR EACH ROW EXECUTE FUNCTION security_auth_policy_event_immutable();
+DROP TRIGGER IF EXISTS trg_auth_policy_event_no_truncate ON security_authorization_policy_events;
+CREATE TRIGGER trg_auth_policy_event_no_truncate
+    BEFORE TRUNCATE ON security_authorization_policy_events
+    FOR EACH STATEMENT EXECUTE FUNCTION security_auth_policy_event_immutable();
 
 -- Every table is protected by the trusted transaction-local tenant setting.
 DO $$
