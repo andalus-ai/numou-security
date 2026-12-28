@@ -37,24 +37,22 @@ jobs:
   codeql:
     name: CodeQL Java analysis
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
       security-events: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-    timeout-minutes: 60
-    steps:
       - name: Checkout Security source
         uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - name: Checkout current Core source for the published parent and BOM
         uses: actions/checkout@v7.0.1
         with:
           repository: andalus-ai/numu
           ref: main
           path: numu
+          persist-credentials: false
       - name: Set up Java and Maven cache
         uses: actions/setup-java@v6
         with:
