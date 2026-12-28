@@ -83,6 +83,11 @@ CREATE INDEX IF NOT EXISTS ix_auth_policy_outbox_pending
     ON security_authorization_policy_outbox (occurred_at, event_id)
     WHERE published_at IS NULL;
 
+CREATE TRIGGER trg_auth_policy_outbox_no_truncate
+    BEFORE TRUNCATE ON security_authorization_policy_outbox
+    FOR EACH STATEMENT EXECUTE FUNCTION security_auth_policy_truncate_guard();
+
+
 CREATE OR REPLACE FUNCTION security_auth_policy_revision_insert_guard() RETURNS trigger AS $
 BEGIN
     IF NEW.status <> 'DRAFT' THEN
