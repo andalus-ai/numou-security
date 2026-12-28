@@ -110,14 +110,8 @@ class PolicyQueryScopeCompilationServiceTest {
     }
 
     private static Fixture fixture(List<AuthorizationPolicy> policies) {
-        return fixture(policies, record -> {
-            var ref = CURRENT_AUDIT.get();
-            if (ref != null) ref.set(record);
-            return Uni.createFrom().voidItem();
-        });
+        return fixture(policies, record -> Uni.createFrom().voidItem());
     }
-
-    private static final ThreadLocal<AtomicReference<PolicyDecisionAuditRecord>> CURRENT_AUDIT = new ThreadLocal<>();
 
     private static Fixture fixture(List<AuthorizationPolicy> policies,
             java.util.function.Function<PolicyDecisionAuditRecord, Uni<Void>> auditWriter) {
