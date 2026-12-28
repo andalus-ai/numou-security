@@ -52,8 +52,8 @@ public record ServiceRegistration(UUID registrationId, PrincipalId principalId, 
     /** Both the verified scope and exact server-owned action/resource grant must match. */
     public boolean allows(ServiceExecutionIdentity identity, ActionType action, String resourceType, Instant now) {
         if (!matches(identity, now) || action == null || resourceType == null || resourceType.isBlank()) return false;
-        return capabilities.stream().anyMatch(grant -> identity.scopes().contains(grant.scope())
-                && grant.matches(grant.scope(), action, resourceType));
+        return capabilities.stream().anyMatch(grant -> identity.scopes().contains(grant.requiredScope())
+                && grant.matches(grant.requiredScope(), action, resourceType));
     }
 
     public ServiceRegistration suspend(Instant now) { return transition(ServiceRegistrationStatus.SUSPENDED, now, false); }
