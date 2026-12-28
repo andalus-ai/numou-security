@@ -17,37 +17,21 @@ import java.security.GeneralSecurityException;
 import java.util.Arrays;
 import java.util.Objects;
 
-/**
- * Versioned HMAC-SHA-256 adapter. Every variable-length field is encoded with
- * DataOutputStream's length-prefixed UTF representation to avoid delimiter
- * ambiguity. The managed key provider is the only source of key material.
- */
+/** Versioned HMAC-SHA-256 with unambiguous, tenant/resource/purpose-bound input. */
 @ApplicationScoped
 public class HmacSha256CredentialDigestAdapter implements CredentialDigestPort {
     private static final String HMAC = "HmacSHA256";
     private final CredentialDigestKeyProvider keys;
-    private final int activeKeyVersion;
 
     public HmacSha256CredentialDigestAdapter(CredentialDigestKeyProvider keys) {
-        this(keys, -1);
-    }
-
-    /**
-     * The runtime constructor obtains the active version from a deployment
-     * provider; a positive version must be supplied by the managed provider.
-     * This overload supports deterministic tests and explicit deployment wiring.
-     */
-    HmacSha256CredentialDigestAdapter(CredentialDigestKeyProvider keys, int activeKeyVersion) {
         this.keys = Objects.requireNonNull(keys, "credential digest key provider is required");
-        this.activeKeyVersion = activeKeyVersion;
     }
 
     @Override
     public int activeKeyVersion() {
-        if (activeKeyVersion < 1) {
-            throw new IllegalStateException("active capability credential digest key version is not configured");
-        }
-        return activeKeyVersion;
+        int version = keys.activeKeyVersion();
+        if (version < 1) throw new IllegalStateException("active credential digest key version must be positive");
+        return version;
     }
 
     @Override
