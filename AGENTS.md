@@ -186,3 +186,11 @@
 - Before extending capability credentials or implementing one-time subject-binding proofs, read `docs/M2.18-CAPABILITY-CREDENTIAL-IMPLEMENTATION-RECONCILIATION.md`.
 - The repository currently contains two overlapping credential models; the older Security SPI has a PostgreSQL adapter while the dedicated credential application modules do not yet have a PostgreSQL adapter.
 - Do not add a third credential implementation, duplicate V203 storage, or claim single-use semantics until the canonical contract, persistence adapter and same-transaction binding integration are implemented and tested.
+
+
+## Managed capability-credential cryptography
+- Use `security-capability-credential-crypto` for HMAC-SHA-256 digesting and CSPRNG bearer generation; keep crypto behind the capability-credential SPI.
+- A deployment must provide exactly one trusted CDI `CredentialDigestKeyProvider`; never add a hard-coded, environment-only, static, or development fallback key.
+- Key providers return fresh caller-owned byte arrays of at least 32 bytes. Retain prior key versions until every credential using them is expired or revoked; fail closed for unavailable versions.
+- Digest input must bind format version, key version, credential ID, tenant, purpose, resource type, resource ID and bearer secret. Do not weaken this canonical binding.
+- Never log or persist raw bearer tokens, HMAC keys or digests. See `docs/M2.20-MANAGED-CAPABILITY-CREDENTIAL-CRYPTO.md`.
