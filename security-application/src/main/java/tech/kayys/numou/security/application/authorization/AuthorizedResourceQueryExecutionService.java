@@ -2,6 +2,7 @@ package tech.kayys.numou.security.application.authorization;
 
 import io.smallrye.mutiny.Uni;
 import tech.kayys.numou.security.domain.authorization.PrincipalKind;
+import tech.kayys.numou.security.spi.context.VerifiedPrincipalContext;
 import tech.kayys.numou.security.spi.port.AuthorizedResourceQueryRepositoryPort;
 import tech.kayys.numou.security.spi.port.CurrentPrincipalContextPort;
 import tech.kayys.numou.security.spi.query.AuthorizedResourcePage;
@@ -39,7 +40,7 @@ public final class AuthorizedResourceQueryExecutionService<T> {
                     "authorization and pageRequest are required"));
         }
 
-        final var current;
+        final VerifiedPrincipalContext current;
         try {
             current = currentPrincipalContext.require();
         } catch (RuntimeException failure) {
