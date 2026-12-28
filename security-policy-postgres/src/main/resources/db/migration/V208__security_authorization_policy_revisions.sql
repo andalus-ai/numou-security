@@ -84,11 +84,11 @@ CREATE INDEX IF NOT EXISTS ix_auth_policy_outbox_pending
     WHERE published_at IS NULL;
 
 
-CREATE OR REPLACE FUNCTION security_auth_policy_truncate_guard() RETURNS trigger AS $
+CREATE OR REPLACE FUNCTION security_auth_policy_truncate_guard() RETURNS trigger AS $policy_guard$
 BEGIN
     RAISE EXCEPTION 'authorization policy history cannot be truncated';
 END;
-$ LANGUAGE plpgsql;
+$policy_guard$ LANGUAGE plpgsql;
 
 CREATE OR REPLACE FUNCTION security_auth_policy_revision_insert_guard() RETURNS trigger AS $$
 BEGIN
