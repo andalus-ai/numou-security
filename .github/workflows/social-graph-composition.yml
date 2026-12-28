@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
 
       - name: Checkout Social Graph
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: andalus-ai/numou-social
           ref: main
@@ -41,7 +41,7 @@ jobs:
           persist-credentials: false
 
       - name: Checkout Numou Core build contracts
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: andalus-ai/numu
           ref: caea2eadf58562b8655d310d909fcf3177f76c9e
