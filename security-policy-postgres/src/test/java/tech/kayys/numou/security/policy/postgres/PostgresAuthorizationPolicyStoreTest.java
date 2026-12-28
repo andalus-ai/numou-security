@@ -198,7 +198,10 @@ class PostgresAuthorizationPolicyStoreTest {
     void databaseRejectsMutationOfPublishedRuleContent() throws Exception {
         UUID policyId = UUID.randomUUID();
         AuthorizationPolicy draft = draft(policyId, TENANT, NOW, "invoice");
-        store().createDraft(draft, ACTOR).await().indefinitely();
+        PostgresAuthorizationPolicyStore store = store();
+        store.createDraft(draft, ACTOR).await().indefinitely();
+        AuthorizationPolicy published = draft.publish(NOW.plusSeconds(5));
+        store.transition(published, PolicyStatus.DRAFT, draft.updatedAt(), ACTOR).await().indefinitely();
 
         assertThrows(Exception.class, () -> {
             try (Connection connection = dataSource.getConnection();
@@ -231,9 +234,10 @@ class PostgresAuthorizationPolicyStoreTest {
                 && !table.equals("security_authorization_policy_outbox")) {
             throw new IllegalArgumentException("unexpected table");
         }
+        String keyColumn = table.equals("security_authorization_policy_events") ? "policy_id" : "aggregate_id";
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(
-                     "SELECT count(*) FROM " + table + " WHERE aggregate_id = ?")) {
+                     "SELECT count(*) FROM " + table + " WHERE " + keyColumn + " = ?")) {
             statement.setObject(1, policyId);
             try (var rows = statement.executeQuery()) {
                 assertTrue(rows.next());
