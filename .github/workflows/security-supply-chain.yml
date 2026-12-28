@@ -48,9 +48,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout Security source
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@v7
       - name: Checkout current Core source for the published parent and BOM
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@v7
         with:
           repository: andalus-ai/numu
           ref: main
