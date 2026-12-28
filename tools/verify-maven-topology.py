@@ -136,7 +136,7 @@ try:
         },
         "security-password-bcrypt": {"numou-security-spi"},
         "security-password-argon2": {"numou-security-spi", "numou-security-password-bcrypt"},
-        "security-credential-postgres": {"numou-security-domain", "numou-security-spi"},
+        "security-credential-postgres": {"numou-security-domain", "numou-security-spi", "numou-security-capability-credential-domain", "numou-security-capability-credential-spi"},
         "security-subject-binding-postgres": {"numou-security-domain", "numou-security-spi"},
         "security-audit-postgres": {"numou-security-spi"},
         "security-platform-grant-postgres": {"numou-security-domain", "numou-security-spi"},
