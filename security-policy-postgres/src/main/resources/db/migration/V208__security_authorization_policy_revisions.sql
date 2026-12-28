@@ -125,7 +125,7 @@ CREATE TRIGGER trg_auth_policy_revision_guard
 DROP TRIGGER IF EXISTS trg_auth_policy_revision_no_truncate ON security_authorization_policy_revisions;
 CREATE TRIGGER trg_auth_policy_revision_no_truncate
     BEFORE TRUNCATE ON security_authorization_policy_revisions
-    FOR EACH STATEMENT EXECUTE FUNCTION security_auth_policy_revision_guard();
+    FOR EACH STATEMENT EXECUTE FUNCTION security_auth_policy_truncate_guard();
 
 CREATE OR REPLACE FUNCTION security_auth_policy_rule_insert_guard() RETURNS trigger AS $
 DECLARE parent_status VARCHAR(16);
@@ -156,13 +156,19 @@ CREATE TRIGGER trg_auth_policy_rule_immutable
 DROP TRIGGER IF EXISTS trg_auth_policy_rule_no_truncate ON security_authorization_policy_rules;
 CREATE TRIGGER trg_auth_policy_rule_no_truncate
     BEFORE TRUNCATE ON security_authorization_policy_rules
-    FOR EACH STATEMENT EXECUTE FUNCTION security_auth_policy_rule_immutable();
+    FOR EACH STATEMENT EXECUTE FUNCTION security_auth_policy_truncate_guard();
 
-CREATE OR REPLACE FUNCTION security_auth_policy_event_immutable() RETURNS trigger AS $$
+CREATE OR REPLACE FUNCTION security_auth_policy_event_immutable() RETURNS trigger AS $
 BEGIN
     RAISE EXCEPTION 'authorization policy lifecycle events are append-only';
 END;
-$$ LANGUAGE plpgsql;
+$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION security_auth_policy_truncate_guard() RETURNS trigger AS $
+BEGIN
+    RAISE EXCEPTION 'authorization policy history cannot be truncated';
+END;
+$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS trg_auth_policy_event_immutable ON security_authorization_policy_events;
 CREATE TRIGGER trg_auth_policy_event_immutable
     BEFORE UPDATE OR DELETE ON security_authorization_policy_events
@@ -170,7 +176,7 @@ CREATE TRIGGER trg_auth_policy_event_immutable
 DROP TRIGGER IF EXISTS trg_auth_policy_event_no_truncate ON security_authorization_policy_events;
 CREATE TRIGGER trg_auth_policy_event_no_truncate
     BEFORE TRUNCATE ON security_authorization_policy_events
-    FOR EACH STATEMENT EXECUTE FUNCTION security_auth_policy_event_immutable();
+    FOR EACH STATEMENT EXECUTE FUNCTION security_auth_policy_truncate_guard();
 
 -- Every table is protected by the trusted transaction-local tenant setting.
 DO $$
