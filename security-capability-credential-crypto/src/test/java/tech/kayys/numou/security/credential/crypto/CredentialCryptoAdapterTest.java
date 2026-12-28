@@ -73,7 +73,7 @@ class CredentialCryptoAdapterTest {
         assertEquals(43, first.length());
         assertEquals(43, second.length());
         assertNotEquals(first, second);
-        assertArrayEquals(new byte[32], new byte[Base64.getUrlDecoder().decode(first).length]);
+        assertEquals(32, Base64.getUrlDecoder().decode(first).length);
         assertEquals(32, Base64.getUrlDecoder().decode(second).length);
         assertTrue(first.matches("[A-Za-z0-9_-]{43}"));
     }
