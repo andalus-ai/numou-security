@@ -8,7 +8,7 @@
   </parent>
   <artifactId>numou-security-platform-principal-postgres</artifactId>
   <name>Numou Security - Platform Principal PostgreSQL Adapter</name>
-  <description>Global, read-only platform-principal enrollment lookup and schema foundation.</description>
+  <description>Global platform-principal enrollment lookup and controlled signed-manifest import adapter.</description>
   <dependencies>
     <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-domain</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>tech.kayys.numou</groupId><artifactId>numou-security-spi</artifactId><version>${project.version}</version></dependency>
