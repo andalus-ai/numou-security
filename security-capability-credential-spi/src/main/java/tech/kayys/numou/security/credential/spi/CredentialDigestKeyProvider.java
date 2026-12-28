@@ -7,5 +7,9 @@ package tech.kayys.numou.security.credential.spi;
  * credentials using them have expired or been revoked.
  */
 public interface CredentialDigestKeyProvider {
+    /** Active version used for new credentials. Must be positive and stable for one call. */
+    int activeKeyVersion();
+
+    /** Returns a fresh caller-owned key copy for the requested version, or fails closed. */
     byte[] keyForVersion(int keyVersion);
 }
