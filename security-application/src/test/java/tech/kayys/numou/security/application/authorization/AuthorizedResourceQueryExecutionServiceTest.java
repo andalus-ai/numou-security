@@ -97,7 +97,7 @@ class AuthorizedResourceQueryExecutionServiceTest {
             called.set(true);
             return Uni.createFrom().item(new AuthorizedResourcePage<>(List.of(), null));
         };
-        var servicePrincipal = Principal.service(PrincipalId.of(UUID.randomUUID()), "worker", TENANT);
+        var servicePrincipal = Principal.service(PrincipalId.of(UUID.randomUUID()), "worker");
 
         assertThrows(SecurityException.class, () -> service(repository, context(servicePrincipal)).execute(
                 query(NOW.plusSeconds(60), 20), new AuthorizedResourcePageRequest(10, null))
