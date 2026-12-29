@@ -5,6 +5,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import tech.kayys.numou.security.domain.authorization.AccessDecision;
 import tech.kayys.numou.security.spi.context.PlatformAccessRequest;
+import tech.kayys.numou.security.spi.context.VerifiedPlatformPrincipalContext;
 import tech.kayys.numou.security.spi.port.CurrentPlatformPrincipalContextPort;
 import tech.kayys.numou.security.spi.port.PlatformAuthorizationPort;
 import tech.kayys.numou.security.spi.port.PlatformGrantStorePort;
@@ -28,7 +29,7 @@ public class DefaultPlatformAuthorizationService implements PlatformAuthorizatio
     }
     @Override public Uni<AccessDecision> authorize(PlatformAccessRequest request) {
         Objects.requireNonNull(request, "request cannot be null");
-        final var context;
+        final VerifiedPlatformPrincipalContext context;
         try { context = contextPort.require(); }
         catch (RuntimeException unavailable) { return Uni.createFrom().item(AccessDecision.deny("Verified platform context is unavailable")); }
         var principal = context.principal();

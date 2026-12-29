@@ -12,6 +12,9 @@ import java.util.Objects;
 public record ServiceCapabilityGrant(String requiredScope, ActionType action, String resourceType) {
     public ServiceCapabilityGrant {
         requiredScope = requireText(requiredScope, "requiredScope", 128);
+        if (!requiredScope.matches("[a-z][a-z0-9:._/-]*")) {
+            throw new IllegalArgumentException("requiredScope must be a stable lower-case delegated scope");
+        }
         Objects.requireNonNull(action, "action is required");
         resourceType = requireText(resourceType, "resourceType", 128);
         if (!resourceType.matches("[a-z][a-z0-9.-]*")) {
