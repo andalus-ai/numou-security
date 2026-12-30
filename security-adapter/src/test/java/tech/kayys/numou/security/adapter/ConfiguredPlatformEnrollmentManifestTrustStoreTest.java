@@ -50,6 +50,16 @@ class ConfiguredPlatformEnrollmentManifestTrustStoreTest {
         assertThrows(IllegalStateException.class,
                 () -> new ConfiguredPlatformEnrollmentManifestTrustStore(
                         "production", List.of("broken"), Clock.fixed(NOW, ZoneOffset.UTC)));
+        try {
+            var pair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+            String configured = entry("duplicate", "production", NOW.minusSeconds(60),
+                    NOW.plusSeconds(60), pair.getPublic().getEncoded());
+            assertThrows(IllegalStateException.class,
+                    () -> new ConfiguredPlatformEnrollmentManifestTrustStore(
+                            "production", List.of(configured, configured), Clock.fixed(NOW, ZoneOffset.UTC)));
+        } catch (Exception failure) {
+            fail(failure);
+        }
     }
 
     private static String entry(String id, String environment, Instant from, Instant until, byte[] key) {
