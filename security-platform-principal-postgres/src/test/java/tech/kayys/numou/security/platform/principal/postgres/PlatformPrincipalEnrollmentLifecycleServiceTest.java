@@ -54,14 +54,14 @@ class PlatformPrincipalEnrollmentLifecycleServiceTest {
                 requestService.approveRequest(requestId, "evidence:self-approval", "self approve")
                         .await().indefinitely());
         assertEquals("PENDING", status(enrollmentId));
-        assertEquals(0, count("security_platform_enrollment_lifecycle_approval"));
+        assertEquals(0, countByRequest(requestId));
 
         service(approver, true).approveRequest(requestId, "evidence:approval", "independent approval")
                 .await().indefinitely();
 
         assertEquals("ACTIVE", status(enrollmentId));
         assertEquals(1, version(enrollmentId));
-        assertEquals(1, count("security_platform_enrollment_lifecycle_approval"));
+        assertEquals(1, countByRequest(requestId));
         assertEquals(2, countEvents(enrollmentId));
         assertEquals(2, countAudit(enrollmentId));
         assertEquals(2, countOutbox(enrollmentId));
@@ -73,7 +73,7 @@ class PlatformPrincipalEnrollmentLifecycleServiceTest {
         assertThrows(RuntimeException.class, () ->
                 service(uuid(4103), false).requestTransition(enrollmentId, "ACTIVE", 0,
                         "evidence:denied", "should be denied").await().indefinitely());
-        assertEquals(0, count("security_platform_enrollment_lifecycle_request"));
+        assertEquals(0, countForEnrollment("security_platform_enrollment_lifecycle_request", enrollmentId));
         assertEquals("PENDING", status(enrollmentId));
     }
 
@@ -156,6 +156,12 @@ class PlatformPrincipalEnrollmentLifecycleServiceTest {
     private static int count(String table) throws Exception {
         try (Connection c = dataSource.getConnection(); PreparedStatement ps = c.prepareStatement("SELECT count(*) FROM " + table);
              ResultSet rs = ps.executeQuery()) { rs.next(); return rs.getInt(1); }
+    }
+    private static int countByRequest(UUID requestId) throws Exception {
+        try (Connection c = dataSource.getConnection(); PreparedStatement ps = c.prepareStatement(
+                "SELECT count(*) FROM security_platform_enrollment_lifecycle_approval WHERE request_id = ?")) {
+            ps.setObject(1, requestId); try (ResultSet rs = ps.executeQuery()) { rs.next(); return rs.getInt(1); }
+        }
     }
     private static int countForEnrollment(String table, UUID id) throws Exception {
         try (Connection c = dataSource.getConnection(); PreparedStatement ps = c.prepareStatement(
