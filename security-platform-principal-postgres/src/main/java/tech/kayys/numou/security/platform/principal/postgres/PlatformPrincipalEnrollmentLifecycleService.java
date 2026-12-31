@@ -218,7 +218,7 @@ public class PlatformPrincipalEnrollmentLifecycleService {
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setObject(1, UUID.randomUUID());
             ps.setObject(2, requestId);
-            ps.setObject(3, UUID.fromString(actor.principal().id().toString()));
+            ps.setObject(3, actor.principal().id().value());
             ps.setString(4, actor.issuer());
             ps.setTimestamp(5, Timestamp.from(actor.authenticatedAt()));
             ps.setString(6, actor.authenticationEvidenceRef());
@@ -257,7 +257,7 @@ public class PlatformPrincipalEnrollmentLifecycleService {
             ps.setLong(3, version + 1);
             ps.setString(4, eventType(target));
             ps.setTimestamp(5, Timestamp.from(at));
-            ps.setObject(6, UUID.fromString(actor.principal().id().toString()));
+            ps.setObject(6, actor.principal().id().value());
             ps.setString(7, actor.issuer());
             ps.setTimestamp(8, Timestamp.from(actor.authenticatedAt()));
             ps.setString(9, actor.authenticationEvidenceRef());
@@ -282,7 +282,7 @@ public class PlatformPrincipalEnrollmentLifecycleService {
             ps.setObject(2, request.enrollmentId());
             ps.setLong(3, version);
             ps.setString(4, "ENROLLMENT_" + eventType(target));
-            ps.setObject(5, UUID.fromString(actor.principal().id().toString()));
+            ps.setObject(5, actor.principal().id().value());
             ps.setString(6, actor.issuer());
             ps.setTimestamp(7, Timestamp.from(actor.authenticatedAt()));
             ps.setString(8, actor.authenticationEvidenceRef());
