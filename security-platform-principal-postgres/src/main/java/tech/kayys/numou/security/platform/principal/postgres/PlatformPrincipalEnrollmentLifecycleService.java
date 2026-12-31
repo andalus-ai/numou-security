@@ -108,7 +108,7 @@ public class PlatformPrincipalEnrollmentLifecycleService {
                     ps.setObject(2, enrollmentId);
                     ps.setString(3, target);
                     ps.setLong(4, expectedVersion);
-                    ps.setObject(5, actor.principal().id().toString().isBlank() ? null : UUID.fromString(actor.principal().id().toString()));
+                    ps.setObject(5, actor.principal().id().value());
                     ps.setString(6, actor.issuer());
                     ps.setTimestamp(7, Timestamp.from(actor.authenticatedAt()));
                     ps.setString(8, actor.authenticationEvidenceRef());
@@ -134,7 +134,7 @@ public class PlatformPrincipalEnrollmentLifecycleService {
             c.setAutoCommit(false);
             try {
                 LifecycleRequest request = lockRequest(c, requestId);
-                UUID approverId = UUID.fromString(actor.principal().id().toString());
+                UUID approverId = actor.principal().id().value();
                 if (request.requesterId().equals(approverId)) {
                     throw new SecurityException("requester cannot approve their own lifecycle request");
                 }
@@ -146,7 +146,7 @@ public class PlatformPrincipalEnrollmentLifecycleService {
                 insertApproval(c, requestId, actor, evidence, reason, at);
                 updateEnrollment(c, request.enrollmentId(), request.expectedVersion(), request.targetStatus());
                 long nextVersion = Math.addExact(request.expectedVersion(), 1);
-                String eventType = request.targetStatus();
+                String eventType = eventType(request.targetStatus());
                 insertLifecycleEvent(c, request, actor, evidence, reason, at, nextVersion, eventType);
                 insertAudit(c, request, actor, evidence, reason, at, nextVersion, eventType);
                 insertOutbox(c, request.enrollmentId(), at, nextVersion, eventType);
@@ -255,7 +255,7 @@ public class PlatformPrincipalEnrollmentLifecycleService {
             ps.setObject(1, UUID.randomUUID());
             ps.setObject(2, request.enrollmentId());
             ps.setLong(3, version + 1);
-            ps.setString(4, target);
+            ps.setString(4, eventType(target));
             ps.setTimestamp(5, Timestamp.from(at));
             ps.setObject(6, UUID.fromString(actor.principal().id().toString()));
             ps.setString(7, actor.issuer());
@@ -281,7 +281,7 @@ public class PlatformPrincipalEnrollmentLifecycleService {
             ps.setObject(1, UUID.randomUUID());
             ps.setObject(2, request.enrollmentId());
             ps.setLong(3, version);
-            ps.setString(4, "ENROLLMENT_" + target);
+            ps.setString(4, "ENROLLMENT_" + eventType(target));
             ps.setObject(5, UUID.fromString(actor.principal().id().toString()));
             ps.setString(6, actor.issuer());
             ps.setTimestamp(7, Timestamp.from(actor.authenticatedAt()));
@@ -307,6 +307,10 @@ public class PlatformPrincipalEnrollmentLifecycleService {
             ps.setTimestamp(5, Timestamp.from(at));
             ps.executeUpdate();
         }
+    }
+
+    private static String eventType(String target) {
+        return "ACTIVE".equals(target) ? "ACTIVATED" : target;
     }
 
     private static boolean allowedTransition(String from, String to) {
